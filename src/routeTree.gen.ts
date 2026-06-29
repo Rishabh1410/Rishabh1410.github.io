@@ -9,38 +9,433 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as WishlistRouteImport } from './routes/wishlist'
+import { Route as ShopRouteImport } from './routes/shop'
+import { Route as SearchRouteImport } from './routes/search'
+import { Route as PoliciesRouteImport } from './routes/policies'
+import { Route as JournalRouteImport } from './routes/journal'
+import { Route as IngredientsRouteImport } from './routes/ingredients'
+import { Route as FaqRouteImport } from './routes/faq'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CollectionsRouteImport } from './routes/collections'
+import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as CartRouteImport } from './routes/cart'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountIndexRouteImport } from './routes/account.index'
+import { Route as ProductSlugRouteImport } from './routes/product.$slug'
+import { Route as PoliciesTermsRouteImport } from './routes/policies.terms'
+import { Route as PoliciesShelfLifeRouteImport } from './routes/policies.shelf-life'
+import { Route as PoliciesReturnRouteImport } from './routes/policies.return'
+import { Route as PoliciesRefundRouteImport } from './routes/policies.refund'
+import { Route as PoliciesProductCareRouteImport } from './routes/policies.product-care'
+import { Route as PoliciesPrivacyRouteImport } from './routes/policies.privacy'
+import { Route as PoliciesDisclaimerRouteImport } from './routes/policies.disclaimer'
+import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
+import { Route as AccountOrdersRouteImport } from './routes/account.orders'
 
+const WishlistRoute = WishlistRouteImport.update({
+  id: '/wishlist',
+  path: '/wishlist',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShopRoute = ShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoliciesRoute = PoliciesRouteImport.update({
+  id: '/policies',
+  path: '/policies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JournalRoute = JournalRouteImport.update({
+  id: '/journal',
+  path: '/journal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IngredientsRoute = IngredientsRouteImport.update({
+  id: '/ingredients',
+  path: '/ingredients',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CollectionsRoute = CollectionsRouteImport.update({
+  id: '/collections',
+  path: '/collections',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckoutRoute = CheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CartRoute = CartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountIndexRoute = AccountIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AccountRoute,
+} as any)
+const ProductSlugRoute = ProductSlugRouteImport.update({
+  id: '/product/$slug',
+  path: '/product/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoliciesTermsRoute = PoliciesTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => PoliciesRoute,
+} as any)
+const PoliciesShelfLifeRoute = PoliciesShelfLifeRouteImport.update({
+  id: '/shelf-life',
+  path: '/shelf-life',
+  getParentRoute: () => PoliciesRoute,
+} as any)
+const PoliciesReturnRoute = PoliciesReturnRouteImport.update({
+  id: '/return',
+  path: '/return',
+  getParentRoute: () => PoliciesRoute,
+} as any)
+const PoliciesRefundRoute = PoliciesRefundRouteImport.update({
+  id: '/refund',
+  path: '/refund',
+  getParentRoute: () => PoliciesRoute,
+} as any)
+const PoliciesProductCareRoute = PoliciesProductCareRouteImport.update({
+  id: '/product-care',
+  path: '/product-care',
+  getParentRoute: () => PoliciesRoute,
+} as any)
+const PoliciesPrivacyRoute = PoliciesPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => PoliciesRoute,
+} as any)
+const PoliciesDisclaimerRoute = PoliciesDisclaimerRouteImport.update({
+  id: '/disclaimer',
+  path: '/disclaimer',
+  getParentRoute: () => PoliciesRoute,
+} as any)
+const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => CollectionsRoute,
+} as any)
+const AccountOrdersRoute = AccountOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AccountRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/account': typeof AccountRouteWithChildren
+  '/cart': typeof CartRoute
+  '/checkout': typeof CheckoutRoute
+  '/collections': typeof CollectionsRouteWithChildren
+  '/contact': typeof ContactRoute
+  '/faq': typeof FaqRoute
+  '/ingredients': typeof IngredientsRoute
+  '/journal': typeof JournalRoute
+  '/policies': typeof PoliciesRouteWithChildren
+  '/search': typeof SearchRoute
+  '/shop': typeof ShopRoute
+  '/wishlist': typeof WishlistRoute
+  '/account/orders': typeof AccountOrdersRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/disclaimer': typeof PoliciesDisclaimerRoute
+  '/policies/privacy': typeof PoliciesPrivacyRoute
+  '/policies/product-care': typeof PoliciesProductCareRoute
+  '/policies/refund': typeof PoliciesRefundRoute
+  '/policies/return': typeof PoliciesReturnRoute
+  '/policies/shelf-life': typeof PoliciesShelfLifeRoute
+  '/policies/terms': typeof PoliciesTermsRoute
+  '/product/$slug': typeof ProductSlugRoute
+  '/account/': typeof AccountIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/cart': typeof CartRoute
+  '/checkout': typeof CheckoutRoute
+  '/collections': typeof CollectionsRouteWithChildren
+  '/contact': typeof ContactRoute
+  '/faq': typeof FaqRoute
+  '/ingredients': typeof IngredientsRoute
+  '/journal': typeof JournalRoute
+  '/policies': typeof PoliciesRouteWithChildren
+  '/search': typeof SearchRoute
+  '/shop': typeof ShopRoute
+  '/wishlist': typeof WishlistRoute
+  '/account/orders': typeof AccountOrdersRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/disclaimer': typeof PoliciesDisclaimerRoute
+  '/policies/privacy': typeof PoliciesPrivacyRoute
+  '/policies/product-care': typeof PoliciesProductCareRoute
+  '/policies/refund': typeof PoliciesRefundRoute
+  '/policies/return': typeof PoliciesReturnRoute
+  '/policies/shelf-life': typeof PoliciesShelfLifeRoute
+  '/policies/terms': typeof PoliciesTermsRoute
+  '/product/$slug': typeof ProductSlugRoute
+  '/account': typeof AccountIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/account': typeof AccountRouteWithChildren
+  '/cart': typeof CartRoute
+  '/checkout': typeof CheckoutRoute
+  '/collections': typeof CollectionsRouteWithChildren
+  '/contact': typeof ContactRoute
+  '/faq': typeof FaqRoute
+  '/ingredients': typeof IngredientsRoute
+  '/journal': typeof JournalRoute
+  '/policies': typeof PoliciesRouteWithChildren
+  '/search': typeof SearchRoute
+  '/shop': typeof ShopRoute
+  '/wishlist': typeof WishlistRoute
+  '/account/orders': typeof AccountOrdersRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/disclaimer': typeof PoliciesDisclaimerRoute
+  '/policies/privacy': typeof PoliciesPrivacyRoute
+  '/policies/product-care': typeof PoliciesProductCareRoute
+  '/policies/refund': typeof PoliciesRefundRoute
+  '/policies/return': typeof PoliciesReturnRoute
+  '/policies/shelf-life': typeof PoliciesShelfLifeRoute
+  '/policies/terms': typeof PoliciesTermsRoute
+  '/product/$slug': typeof ProductSlugRoute
+  '/account/': typeof AccountIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/account'
+    | '/cart'
+    | '/checkout'
+    | '/collections'
+    | '/contact'
+    | '/faq'
+    | '/ingredients'
+    | '/journal'
+    | '/policies'
+    | '/search'
+    | '/shop'
+    | '/wishlist'
+    | '/account/orders'
+    | '/collections/$slug'
+    | '/policies/disclaimer'
+    | '/policies/privacy'
+    | '/policies/product-care'
+    | '/policies/refund'
+    | '/policies/return'
+    | '/policies/shelf-life'
+    | '/policies/terms'
+    | '/product/$slug'
+    | '/account/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/about'
+    | '/cart'
+    | '/checkout'
+    | '/collections'
+    | '/contact'
+    | '/faq'
+    | '/ingredients'
+    | '/journal'
+    | '/policies'
+    | '/search'
+    | '/shop'
+    | '/wishlist'
+    | '/account/orders'
+    | '/collections/$slug'
+    | '/policies/disclaimer'
+    | '/policies/privacy'
+    | '/policies/product-care'
+    | '/policies/refund'
+    | '/policies/return'
+    | '/policies/shelf-life'
+    | '/policies/terms'
+    | '/product/$slug'
+    | '/account'
+  id:
+    | '__root__'
+    | '/'
+    | '/about'
+    | '/account'
+    | '/cart'
+    | '/checkout'
+    | '/collections'
+    | '/contact'
+    | '/faq'
+    | '/ingredients'
+    | '/journal'
+    | '/policies'
+    | '/search'
+    | '/shop'
+    | '/wishlist'
+    | '/account/orders'
+    | '/collections/$slug'
+    | '/policies/disclaimer'
+    | '/policies/privacy'
+    | '/policies/product-care'
+    | '/policies/refund'
+    | '/policies/return'
+    | '/policies/shelf-life'
+    | '/policies/terms'
+    | '/product/$slug'
+    | '/account/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
+  AccountRoute: typeof AccountRouteWithChildren
+  CartRoute: typeof CartRoute
+  CheckoutRoute: typeof CheckoutRoute
+  CollectionsRoute: typeof CollectionsRouteWithChildren
+  ContactRoute: typeof ContactRoute
+  FaqRoute: typeof FaqRoute
+  IngredientsRoute: typeof IngredientsRoute
+  JournalRoute: typeof JournalRoute
+  PoliciesRoute: typeof PoliciesRouteWithChildren
+  SearchRoute: typeof SearchRoute
+  ShopRoute: typeof ShopRoute
+  WishlistRoute: typeof WishlistRoute
+  ProductSlugRoute: typeof ProductSlugRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/wishlist': {
+      id: '/wishlist'
+      path: '/wishlist'
+      fullPath: '/wishlist'
+      preLoaderRoute: typeof WishlistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shop': {
+      id: '/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof ShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/policies': {
+      id: '/policies'
+      path: '/policies'
+      fullPath: '/policies'
+      preLoaderRoute: typeof PoliciesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/journal': {
+      id: '/journal'
+      path: '/journal'
+      fullPath: '/journal'
+      preLoaderRoute: typeof JournalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ingredients': {
+      id: '/ingredients'
+      path: '/ingredients'
+      fullPath: '/ingredients'
+      preLoaderRoute: typeof IngredientsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/collections': {
+      id: '/collections'
+      path: '/collections'
+      fullPath: '/collections'
+      preLoaderRoute: typeof CollectionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout': {
+      id: '/checkout'
+      path: '/checkout'
+      fullPath: '/checkout'
+      preLoaderRoute: typeof CheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cart': {
+      id: '/cart'
+      path: '/cart'
+      fullPath: '/cart'
+      preLoaderRoute: typeof CartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,22 +443,152 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/': {
+      id: '/account/'
+      path: '/'
+      fullPath: '/account/'
+      preLoaderRoute: typeof AccountIndexRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/product/$slug': {
+      id: '/product/$slug'
+      path: '/product/$slug'
+      fullPath: '/product/$slug'
+      preLoaderRoute: typeof ProductSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/policies/terms': {
+      id: '/policies/terms'
+      path: '/terms'
+      fullPath: '/policies/terms'
+      preLoaderRoute: typeof PoliciesTermsRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
+    '/policies/shelf-life': {
+      id: '/policies/shelf-life'
+      path: '/shelf-life'
+      fullPath: '/policies/shelf-life'
+      preLoaderRoute: typeof PoliciesShelfLifeRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
+    '/policies/return': {
+      id: '/policies/return'
+      path: '/return'
+      fullPath: '/policies/return'
+      preLoaderRoute: typeof PoliciesReturnRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
+    '/policies/refund': {
+      id: '/policies/refund'
+      path: '/refund'
+      fullPath: '/policies/refund'
+      preLoaderRoute: typeof PoliciesRefundRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
+    '/policies/product-care': {
+      id: '/policies/product-care'
+      path: '/product-care'
+      fullPath: '/policies/product-care'
+      preLoaderRoute: typeof PoliciesProductCareRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
+    '/policies/privacy': {
+      id: '/policies/privacy'
+      path: '/privacy'
+      fullPath: '/policies/privacy'
+      preLoaderRoute: typeof PoliciesPrivacyRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
+    '/policies/disclaimer': {
+      id: '/policies/disclaimer'
+      path: '/disclaimer'
+      fullPath: '/policies/disclaimer'
+      preLoaderRoute: typeof PoliciesDisclaimerRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
+    '/collections/$slug': {
+      id: '/collections/$slug'
+      path: '/$slug'
+      fullPath: '/collections/$slug'
+      preLoaderRoute: typeof CollectionsSlugRouteImport
+      parentRoute: typeof CollectionsRoute
+    }
+    '/account/orders': {
+      id: '/account/orders'
+      path: '/orders'
+      fullPath: '/account/orders'
+      preLoaderRoute: typeof AccountOrdersRouteImport
+      parentRoute: typeof AccountRoute
+    }
   }
 }
 
+interface AccountRouteChildren {
+  AccountOrdersRoute: typeof AccountOrdersRoute
+  AccountIndexRoute: typeof AccountIndexRoute
+}
+
+const AccountRouteChildren: AccountRouteChildren = {
+  AccountOrdersRoute: AccountOrdersRoute,
+  AccountIndexRoute: AccountIndexRoute,
+}
+
+const AccountRouteWithChildren =
+  AccountRoute._addFileChildren(AccountRouteChildren)
+
+interface CollectionsRouteChildren {
+  CollectionsSlugRoute: typeof CollectionsSlugRoute
+}
+
+const CollectionsRouteChildren: CollectionsRouteChildren = {
+  CollectionsSlugRoute: CollectionsSlugRoute,
+}
+
+const CollectionsRouteWithChildren = CollectionsRoute._addFileChildren(
+  CollectionsRouteChildren,
+)
+
+interface PoliciesRouteChildren {
+  PoliciesDisclaimerRoute: typeof PoliciesDisclaimerRoute
+  PoliciesPrivacyRoute: typeof PoliciesPrivacyRoute
+  PoliciesProductCareRoute: typeof PoliciesProductCareRoute
+  PoliciesRefundRoute: typeof PoliciesRefundRoute
+  PoliciesReturnRoute: typeof PoliciesReturnRoute
+  PoliciesShelfLifeRoute: typeof PoliciesShelfLifeRoute
+  PoliciesTermsRoute: typeof PoliciesTermsRoute
+}
+
+const PoliciesRouteChildren: PoliciesRouteChildren = {
+  PoliciesDisclaimerRoute: PoliciesDisclaimerRoute,
+  PoliciesPrivacyRoute: PoliciesPrivacyRoute,
+  PoliciesProductCareRoute: PoliciesProductCareRoute,
+  PoliciesRefundRoute: PoliciesRefundRoute,
+  PoliciesReturnRoute: PoliciesReturnRoute,
+  PoliciesShelfLifeRoute: PoliciesShelfLifeRoute,
+  PoliciesTermsRoute: PoliciesTermsRoute,
+}
+
+const PoliciesRouteWithChildren = PoliciesRoute._addFileChildren(
+  PoliciesRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
+  AccountRoute: AccountRouteWithChildren,
+  CartRoute: CartRoute,
+  CheckoutRoute: CheckoutRoute,
+  CollectionsRoute: CollectionsRouteWithChildren,
+  ContactRoute: ContactRoute,
+  FaqRoute: FaqRoute,
+  IngredientsRoute: IngredientsRoute,
+  JournalRoute: JournalRoute,
+  PoliciesRoute: PoliciesRouteWithChildren,
+  SearchRoute: SearchRoute,
+  ShopRoute: ShopRoute,
+  WishlistRoute: WishlistRoute,
+  ProductSlugRoute: ProductSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
