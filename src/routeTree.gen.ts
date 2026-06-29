@@ -31,6 +31,7 @@ import { Route as PoliciesReturnRouteImport } from './routes/policies.return'
 import { Route as PoliciesRefundRouteImport } from './routes/policies.refund'
 import { Route as PoliciesProductCareRouteImport } from './routes/policies.product-care'
 import { Route as PoliciesPrivacyRouteImport } from './routes/policies.privacy'
+import { Route as PoliciesDisclaimerRouteImport } from './routes/policies.disclaimer'
 import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as AccountOrdersRouteImport } from './routes/account.orders'
 
@@ -144,6 +145,11 @@ const PoliciesPrivacyRoute = PoliciesPrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => PoliciesRoute,
 } as any)
+const PoliciesDisclaimerRoute = PoliciesDisclaimerRouteImport.update({
+  id: '/disclaimer',
+  path: '/disclaimer',
+  getParentRoute: () => PoliciesRoute,
+} as any)
 const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
@@ -172,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/disclaimer': typeof PoliciesDisclaimerRoute
   '/policies/privacy': typeof PoliciesPrivacyRoute
   '/policies/product-care': typeof PoliciesProductCareRoute
   '/policies/refund': typeof PoliciesRefundRoute
@@ -197,6 +204,7 @@ export interface FileRoutesByTo {
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/disclaimer': typeof PoliciesDisclaimerRoute
   '/policies/privacy': typeof PoliciesPrivacyRoute
   '/policies/product-care': typeof PoliciesProductCareRoute
   '/policies/refund': typeof PoliciesRefundRoute
@@ -224,6 +232,7 @@ export interface FileRoutesById {
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/disclaimer': typeof PoliciesDisclaimerRoute
   '/policies/privacy': typeof PoliciesPrivacyRoute
   '/policies/product-care': typeof PoliciesProductCareRoute
   '/policies/refund': typeof PoliciesRefundRoute
@@ -252,6 +261,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/account/orders'
     | '/collections/$slug'
+    | '/policies/disclaimer'
     | '/policies/privacy'
     | '/policies/product-care'
     | '/policies/refund'
@@ -277,6 +287,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/account/orders'
     | '/collections/$slug'
+    | '/policies/disclaimer'
     | '/policies/privacy'
     | '/policies/product-care'
     | '/policies/refund'
@@ -303,6 +314,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/account/orders'
     | '/collections/$slug'
+    | '/policies/disclaimer'
     | '/policies/privacy'
     | '/policies/product-care'
     | '/policies/refund'
@@ -487,6 +499,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoliciesPrivacyRouteImport
       parentRoute: typeof PoliciesRoute
     }
+    '/policies/disclaimer': {
+      id: '/policies/disclaimer'
+      path: '/disclaimer'
+      fullPath: '/policies/disclaimer'
+      preLoaderRoute: typeof PoliciesDisclaimerRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
     '/collections/$slug': {
       id: '/collections/$slug'
       path: '/$slug'
@@ -530,6 +549,7 @@ const CollectionsRouteWithChildren = CollectionsRoute._addFileChildren(
 )
 
 interface PoliciesRouteChildren {
+  PoliciesDisclaimerRoute: typeof PoliciesDisclaimerRoute
   PoliciesPrivacyRoute: typeof PoliciesPrivacyRoute
   PoliciesProductCareRoute: typeof PoliciesProductCareRoute
   PoliciesRefundRoute: typeof PoliciesRefundRoute
@@ -539,6 +559,7 @@ interface PoliciesRouteChildren {
 }
 
 const PoliciesRouteChildren: PoliciesRouteChildren = {
+  PoliciesDisclaimerRoute: PoliciesDisclaimerRoute,
   PoliciesPrivacyRoute: PoliciesPrivacyRoute,
   PoliciesProductCareRoute: PoliciesProductCareRoute,
   PoliciesRefundRoute: PoliciesRefundRoute,
