@@ -26,6 +26,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as PoliciesTermsRouteImport } from './routes/policies.terms'
+import { Route as PoliciesShelfLifeRouteImport } from './routes/policies.shelf-life'
 import { Route as PoliciesReturnRouteImport } from './routes/policies.return'
 import { Route as PoliciesRefundRouteImport } from './routes/policies.refund'
 import { Route as PoliciesProductCareRouteImport } from './routes/policies.product-care'
@@ -118,6 +119,11 @@ const PoliciesTermsRoute = PoliciesTermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => PoliciesRoute,
 } as any)
+const PoliciesShelfLifeRoute = PoliciesShelfLifeRouteImport.update({
+  id: '/shelf-life',
+  path: '/shelf-life',
+  getParentRoute: () => PoliciesRoute,
+} as any)
 const PoliciesReturnRoute = PoliciesReturnRouteImport.update({
   id: '/return',
   path: '/return',
@@ -170,6 +176,7 @@ export interface FileRoutesByFullPath {
   '/policies/product-care': typeof PoliciesProductCareRoute
   '/policies/refund': typeof PoliciesRefundRoute
   '/policies/return': typeof PoliciesReturnRoute
+  '/policies/shelf-life': typeof PoliciesShelfLifeRoute
   '/policies/terms': typeof PoliciesTermsRoute
   '/product/$slug': typeof ProductSlugRoute
   '/account/': typeof AccountIndexRoute
@@ -194,6 +201,7 @@ export interface FileRoutesByTo {
   '/policies/product-care': typeof PoliciesProductCareRoute
   '/policies/refund': typeof PoliciesRefundRoute
   '/policies/return': typeof PoliciesReturnRoute
+  '/policies/shelf-life': typeof PoliciesShelfLifeRoute
   '/policies/terms': typeof PoliciesTermsRoute
   '/product/$slug': typeof ProductSlugRoute
   '/account': typeof AccountIndexRoute
@@ -220,6 +228,7 @@ export interface FileRoutesById {
   '/policies/product-care': typeof PoliciesProductCareRoute
   '/policies/refund': typeof PoliciesRefundRoute
   '/policies/return': typeof PoliciesReturnRoute
+  '/policies/shelf-life': typeof PoliciesShelfLifeRoute
   '/policies/terms': typeof PoliciesTermsRoute
   '/product/$slug': typeof ProductSlugRoute
   '/account/': typeof AccountIndexRoute
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
     | '/policies/product-care'
     | '/policies/refund'
     | '/policies/return'
+    | '/policies/shelf-life'
     | '/policies/terms'
     | '/product/$slug'
     | '/account/'
@@ -271,6 +281,7 @@ export interface FileRouteTypes {
     | '/policies/product-care'
     | '/policies/refund'
     | '/policies/return'
+    | '/policies/shelf-life'
     | '/policies/terms'
     | '/product/$slug'
     | '/account'
@@ -296,6 +307,7 @@ export interface FileRouteTypes {
     | '/policies/product-care'
     | '/policies/refund'
     | '/policies/return'
+    | '/policies/shelf-life'
     | '/policies/terms'
     | '/product/$slug'
     | '/account/'
@@ -440,6 +452,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoliciesTermsRouteImport
       parentRoute: typeof PoliciesRoute
     }
+    '/policies/shelf-life': {
+      id: '/policies/shelf-life'
+      path: '/shelf-life'
+      fullPath: '/policies/shelf-life'
+      preLoaderRoute: typeof PoliciesShelfLifeRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
     '/policies/return': {
       id: '/policies/return'
       path: '/return'
@@ -515,6 +534,7 @@ interface PoliciesRouteChildren {
   PoliciesProductCareRoute: typeof PoliciesProductCareRoute
   PoliciesRefundRoute: typeof PoliciesRefundRoute
   PoliciesReturnRoute: typeof PoliciesReturnRoute
+  PoliciesShelfLifeRoute: typeof PoliciesShelfLifeRoute
   PoliciesTermsRoute: typeof PoliciesTermsRoute
 }
 
@@ -523,6 +543,7 @@ const PoliciesRouteChildren: PoliciesRouteChildren = {
   PoliciesProductCareRoute: PoliciesProductCareRoute,
   PoliciesRefundRoute: PoliciesRefundRoute,
   PoliciesReturnRoute: PoliciesReturnRoute,
+  PoliciesShelfLifeRoute: PoliciesShelfLifeRoute,
   PoliciesTermsRoute: PoliciesTermsRoute,
 }
 
