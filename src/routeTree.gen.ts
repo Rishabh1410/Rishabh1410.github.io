@@ -27,6 +27,7 @@ import { Route as AccountIndexRouteImport } from './routes/account.index'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as PoliciesReturnRouteImport } from './routes/policies.return'
 import { Route as PoliciesRefundRouteImport } from './routes/policies.refund'
+import { Route as PoliciesPrivacyRouteImport } from './routes/policies.privacy'
 import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as AccountOrdersRouteImport } from './routes/account.orders'
 
@@ -120,6 +121,11 @@ const PoliciesRefundRoute = PoliciesRefundRouteImport.update({
   path: '/refund',
   getParentRoute: () => PoliciesRoute,
 } as any)
+const PoliciesPrivacyRoute = PoliciesPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => PoliciesRoute,
+} as any)
 const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/privacy': typeof PoliciesPrivacyRoute
   '/policies/refund': typeof PoliciesRefundRoute
   '/policies/return': typeof PoliciesReturnRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/privacy': typeof PoliciesPrivacyRoute
   '/policies/refund': typeof PoliciesRefundRoute
   '/policies/return': typeof PoliciesReturnRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -192,6 +200,7 @@ export interface FileRoutesById {
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/privacy': typeof PoliciesPrivacyRoute
   '/policies/refund': typeof PoliciesRefundRoute
   '/policies/return': typeof PoliciesReturnRoute
   '/product/$slug': typeof ProductSlugRoute
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/account/orders'
     | '/collections/$slug'
+    | '/policies/privacy'
     | '/policies/refund'
     | '/policies/return'
     | '/product/$slug'
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/account/orders'
     | '/collections/$slug'
+    | '/policies/privacy'
     | '/policies/refund'
     | '/policies/return'
     | '/product/$slug'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/account/orders'
     | '/collections/$slug'
+    | '/policies/privacy'
     | '/policies/refund'
     | '/policies/return'
     | '/product/$slug'
@@ -411,6 +423,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoliciesRefundRouteImport
       parentRoute: typeof PoliciesRoute
     }
+    '/policies/privacy': {
+      id: '/policies/privacy'
+      path: '/privacy'
+      fullPath: '/policies/privacy'
+      preLoaderRoute: typeof PoliciesPrivacyRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
     '/collections/$slug': {
       id: '/collections/$slug'
       path: '/$slug'
@@ -454,11 +473,13 @@ const CollectionsRouteWithChildren = CollectionsRoute._addFileChildren(
 )
 
 interface PoliciesRouteChildren {
+  PoliciesPrivacyRoute: typeof PoliciesPrivacyRoute
   PoliciesRefundRoute: typeof PoliciesRefundRoute
   PoliciesReturnRoute: typeof PoliciesReturnRoute
 }
 
 const PoliciesRouteChildren: PoliciesRouteChildren = {
+  PoliciesPrivacyRoute: PoliciesPrivacyRoute,
   PoliciesRefundRoute: PoliciesRefundRoute,
   PoliciesReturnRoute: PoliciesReturnRoute,
 }
