@@ -25,6 +25,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
 import { Route as ProductSlugRouteImport } from './routes/product.$slug'
+import { Route as PoliciesReturnRouteImport } from './routes/policies.return'
 import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as AccountOrdersRouteImport } from './routes/account.orders'
 
@@ -108,6 +109,11 @@ const ProductSlugRoute = ProductSlugRouteImport.update({
   path: '/product/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PoliciesReturnRoute = PoliciesReturnRouteImport.update({
+  id: '/return',
+  path: '/return',
+  getParentRoute: () => PoliciesRoute,
+} as any)
 const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
@@ -130,12 +136,13 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/ingredients': typeof IngredientsRoute
   '/journal': typeof JournalRoute
-  '/policies': typeof PoliciesRoute
+  '/policies': typeof PoliciesRouteWithChildren
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/return': typeof PoliciesReturnRoute
   '/product/$slug': typeof ProductSlugRoute
   '/account/': typeof AccountIndexRoute
 }
@@ -149,12 +156,13 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/ingredients': typeof IngredientsRoute
   '/journal': typeof JournalRoute
-  '/policies': typeof PoliciesRoute
+  '/policies': typeof PoliciesRouteWithChildren
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/return': typeof PoliciesReturnRoute
   '/product/$slug': typeof ProductSlugRoute
   '/account': typeof AccountIndexRoute
 }
@@ -170,12 +178,13 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/ingredients': typeof IngredientsRoute
   '/journal': typeof JournalRoute
-  '/policies': typeof PoliciesRoute
+  '/policies': typeof PoliciesRouteWithChildren
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/return': typeof PoliciesReturnRoute
   '/product/$slug': typeof ProductSlugRoute
   '/account/': typeof AccountIndexRoute
 }
@@ -198,6 +207,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/account/orders'
     | '/collections/$slug'
+    | '/policies/return'
     | '/product/$slug'
     | '/account/'
   fileRoutesByTo: FileRoutesByTo
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/account/orders'
     | '/collections/$slug'
+    | '/policies/return'
     | '/product/$slug'
     | '/account'
   id:
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/account/orders'
     | '/collections/$slug'
+    | '/policies/return'
     | '/product/$slug'
     | '/account/'
   fileRoutesById: FileRoutesById
@@ -252,7 +264,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   IngredientsRoute: typeof IngredientsRoute
   JournalRoute: typeof JournalRoute
-  PoliciesRoute: typeof PoliciesRoute
+  PoliciesRoute: typeof PoliciesRouteWithChildren
   SearchRoute: typeof SearchRoute
   ShopRoute: typeof ShopRoute
   WishlistRoute: typeof WishlistRoute
@@ -373,6 +385,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/policies/return': {
+      id: '/policies/return'
+      path: '/return'
+      fullPath: '/policies/return'
+      preLoaderRoute: typeof PoliciesReturnRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
     '/collections/$slug': {
       id: '/collections/$slug'
       path: '/$slug'
@@ -415,6 +434,18 @@ const CollectionsRouteWithChildren = CollectionsRoute._addFileChildren(
   CollectionsRouteChildren,
 )
 
+interface PoliciesRouteChildren {
+  PoliciesReturnRoute: typeof PoliciesReturnRoute
+}
+
+const PoliciesRouteChildren: PoliciesRouteChildren = {
+  PoliciesReturnRoute: PoliciesReturnRoute,
+}
+
+const PoliciesRouteWithChildren = PoliciesRoute._addFileChildren(
+  PoliciesRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
@@ -426,7 +457,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   IngredientsRoute: IngredientsRoute,
   JournalRoute: JournalRoute,
-  PoliciesRoute: PoliciesRoute,
+  PoliciesRoute: PoliciesRouteWithChildren,
   SearchRoute: SearchRoute,
   ShopRoute: ShopRoute,
   WishlistRoute: WishlistRoute,
