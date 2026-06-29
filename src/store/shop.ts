@@ -1,0 +1,81 @@
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+
+type CartItem = { slug: string; qty: number };
+
+type CartState = {
+  items: CartItem[];
+  add: (slug: string, qty?: number) => void;
+  remove: (slug: string) => void;
+  setQty: (slug: string, qty: number) => void;
+  clear: () => void;
+};
+
+export const useCart = create<CartState>()(
+  persist(
+    (set) => ({
+      items: [],
+      add: (slug, qty = 1) =>
+        set((s) => {
+          const existing = s.items.find((i) => i.slug === slug);
+          if (existing)
+            return {
+              items: s.items.map((i) =>
+                i.slug === slug ? { ...i, qty: i.qty + qty } : i,
+              ),
+            };
+          return { items: [...s.items, { slug, qty }] };
+        }),
+      remove: (slug) =>
+        set((s) => ({ items: s.items.filter((i) => i.slug !== slug) })),
+      setQty: (slug, qty) =>
+        set((s) => ({
+          items: s.items
+            .map((i) => (i.slug === slug ? { ...i, qty } : i))
+            .filter((i) => i.qty > 0),
+        })),
+      clear: () => set({ items: [] }),
+    }),
+    { name: "root-cart" },
+  ),
+);
+
+type WishlistState = {
+  items: string[];
+  toggle: (slug: string) => void;
+  has: (slug: string) => boolean;
+};
+
+export const useWishlist = create<WishlistState>()(
+  persist(
+    (set, get) => ({
+      items: [],
+      toggle: (slug) =>
+        set((s) => ({
+          items: s.items.includes(slug)
+            ? s.items.filter((i) => i !== slug)
+            : [...s.items, slug],
+        })),
+      has: (slug) => get().items.includes(slug),
+    }),
+    { name: "root-wishlist" },
+  ),
+);
+
+type RecentState = {
+  items: string[];
+  push: (slug: string) => void;
+};
+
+export const useRecent = create<RecentState>()(
+  persist(
+    (set) => ({
+      items: [],
+      push: (slug) =>
+        set((s) => ({
+          items: [slug, ...s.items.filter((i) => i !== slug)].slice(0, 6),
+        })),
+    }),
+    { name: "root-recent" },
+  ),
+);
