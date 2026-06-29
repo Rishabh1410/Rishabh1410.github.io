@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as PoliciesRouteImport } from './routes/policies'
 import { Route as JournalRouteImport } from './routes/journal'
 import { Route as IngredientsRouteImport } from './routes/ingredients'
 import { Route as FaqRouteImport } from './routes/faq'
@@ -40,6 +41,11 @@ const ShopRoute = ShopRouteImport.update({
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoliciesRoute = PoliciesRouteImport.update({
+  id: '/policies',
+  path: '/policies',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JournalRoute = JournalRouteImport.update({
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/ingredients': typeof IngredientsRoute
   '/journal': typeof JournalRoute
+  '/policies': typeof PoliciesRoute
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/ingredients': typeof IngredientsRoute
   '/journal': typeof JournalRoute
+  '/policies': typeof PoliciesRoute
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
@@ -162,6 +170,7 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/ingredients': typeof IngredientsRoute
   '/journal': typeof JournalRoute
+  '/policies': typeof PoliciesRoute
   '/search': typeof SearchRoute
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
@@ -183,6 +192,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/ingredients'
     | '/journal'
+    | '/policies'
     | '/search'
     | '/shop'
     | '/wishlist'
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/ingredients'
     | '/journal'
+    | '/policies'
     | '/search'
     | '/shop'
     | '/wishlist'
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/ingredients'
     | '/journal'
+    | '/policies'
     | '/search'
     | '/shop'
     | '/wishlist'
@@ -240,6 +252,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   IngredientsRoute: typeof IngredientsRoute
   JournalRoute: typeof JournalRoute
+  PoliciesRoute: typeof PoliciesRoute
   SearchRoute: typeof SearchRoute
   ShopRoute: typeof ShopRoute
   WishlistRoute: typeof WishlistRoute
@@ -267,6 +280,13 @@ declare module '@tanstack/react-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/policies': {
+      id: '/policies'
+      path: '/policies'
+      fullPath: '/policies'
+      preLoaderRoute: typeof PoliciesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/journal': {
@@ -406,6 +426,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   IngredientsRoute: IngredientsRoute,
   JournalRoute: JournalRoute,
+  PoliciesRoute: PoliciesRoute,
   SearchRoute: SearchRoute,
   ShopRoute: ShopRoute,
   WishlistRoute: WishlistRoute,
