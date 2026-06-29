@@ -28,6 +28,7 @@ import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as PoliciesTermsRouteImport } from './routes/policies.terms'
 import { Route as PoliciesReturnRouteImport } from './routes/policies.return'
 import { Route as PoliciesRefundRouteImport } from './routes/policies.refund'
+import { Route as PoliciesProductCareRouteImport } from './routes/policies.product-care'
 import { Route as PoliciesPrivacyRouteImport } from './routes/policies.privacy'
 import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as AccountOrdersRouteImport } from './routes/account.orders'
@@ -127,6 +128,11 @@ const PoliciesRefundRoute = PoliciesRefundRouteImport.update({
   path: '/refund',
   getParentRoute: () => PoliciesRoute,
 } as any)
+const PoliciesProductCareRoute = PoliciesProductCareRouteImport.update({
+  id: '/product-care',
+  path: '/product-care',
+  getParentRoute: () => PoliciesRoute,
+} as any)
 const PoliciesPrivacyRoute = PoliciesPrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/policies/privacy': typeof PoliciesPrivacyRoute
+  '/policies/product-care': typeof PoliciesProductCareRoute
   '/policies/refund': typeof PoliciesRefundRoute
   '/policies/return': typeof PoliciesReturnRoute
   '/policies/terms': typeof PoliciesTermsRoute
@@ -184,6 +191,7 @@ export interface FileRoutesByTo {
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/policies/privacy': typeof PoliciesPrivacyRoute
+  '/policies/product-care': typeof PoliciesProductCareRoute
   '/policies/refund': typeof PoliciesRefundRoute
   '/policies/return': typeof PoliciesReturnRoute
   '/policies/terms': typeof PoliciesTermsRoute
@@ -209,6 +217,7 @@ export interface FileRoutesById {
   '/account/orders': typeof AccountOrdersRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/policies/privacy': typeof PoliciesPrivacyRoute
+  '/policies/product-care': typeof PoliciesProductCareRoute
   '/policies/refund': typeof PoliciesRefundRoute
   '/policies/return': typeof PoliciesReturnRoute
   '/policies/terms': typeof PoliciesTermsRoute
@@ -235,6 +244,7 @@ export interface FileRouteTypes {
     | '/account/orders'
     | '/collections/$slug'
     | '/policies/privacy'
+    | '/policies/product-care'
     | '/policies/refund'
     | '/policies/return'
     | '/policies/terms'
@@ -258,6 +268,7 @@ export interface FileRouteTypes {
     | '/account/orders'
     | '/collections/$slug'
     | '/policies/privacy'
+    | '/policies/product-care'
     | '/policies/refund'
     | '/policies/return'
     | '/policies/terms'
@@ -282,6 +293,7 @@ export interface FileRouteTypes {
     | '/account/orders'
     | '/collections/$slug'
     | '/policies/privacy'
+    | '/policies/product-care'
     | '/policies/refund'
     | '/policies/return'
     | '/policies/terms'
@@ -442,6 +454,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoliciesRefundRouteImport
       parentRoute: typeof PoliciesRoute
     }
+    '/policies/product-care': {
+      id: '/policies/product-care'
+      path: '/product-care'
+      fullPath: '/policies/product-care'
+      preLoaderRoute: typeof PoliciesProductCareRouteImport
+      parentRoute: typeof PoliciesRoute
+    }
     '/policies/privacy': {
       id: '/policies/privacy'
       path: '/privacy'
@@ -493,6 +512,7 @@ const CollectionsRouteWithChildren = CollectionsRoute._addFileChildren(
 
 interface PoliciesRouteChildren {
   PoliciesPrivacyRoute: typeof PoliciesPrivacyRoute
+  PoliciesProductCareRoute: typeof PoliciesProductCareRoute
   PoliciesRefundRoute: typeof PoliciesRefundRoute
   PoliciesReturnRoute: typeof PoliciesReturnRoute
   PoliciesTermsRoute: typeof PoliciesTermsRoute
@@ -500,6 +520,7 @@ interface PoliciesRouteChildren {
 
 const PoliciesRouteChildren: PoliciesRouteChildren = {
   PoliciesPrivacyRoute: PoliciesPrivacyRoute,
+  PoliciesProductCareRoute: PoliciesProductCareRoute,
   PoliciesRefundRoute: PoliciesRefundRoute,
   PoliciesReturnRoute: PoliciesReturnRoute,
   PoliciesTermsRoute: PoliciesTermsRoute,
