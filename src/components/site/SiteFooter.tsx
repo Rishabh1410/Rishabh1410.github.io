@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { ASSETS } from "@/data/products";
+import { useContactSettings } from "@/hooks/useContactSettings";
 
 export function SiteFooter() {
+  const settings = useContactSettings();
+
   return (
     <footer className="bg-ink border-t border-hairline mt-32">
       <div className="mx-auto max-w-[1500px] px-6 lg:px-12 py-20">
@@ -13,7 +16,7 @@ export function SiteFooter() {
               <br />
               <span className="text-bone/55">Truly Natural.</span>
             </p>
-            <p className="eyebrow mt-8">Handcrafted in small batches · India</p>
+            <p className="eyebrow mt-8">{settings.address}</p>
           </div>
 
           <FooterCol
@@ -60,8 +63,17 @@ export function SiteFooter() {
         <div className="flex flex-col md:flex-row gap-6 items-start md:items-center justify-between text-xs text-bone/50">
           <p>© {new Date().getFullYear()} Root — Truly Natural. All rights reserved.</p>
           <div className="flex gap-6">
-            <a href="https://instagram.com" target="_blank" rel="noreferrer" className="link-underline">Instagram</a>
-            <a href="mailto:hello@trulyroot.com" className="link-underline">hello@trulyroot.com</a>
+            <a
+              href={settings.instagramUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="link-underline"
+            >
+              Instagram
+            </a>
+            <a href={`mailto:${settings.email}`} className="link-underline">
+              {settings.email}
+            </a>
           </div>
         </div>
       </div>
@@ -69,13 +81,7 @@ export function SiteFooter() {
   );
 }
 
-function FooterCol({
-  title,
-  links,
-}: {
-  title: string;
-  links: { to: string; label: string }[];
-}) {
+function FooterCol({ title, links }: { title: string; links: { to: string; label: string }[] }) {
   return (
     <div className="lg:col-span-2">
       <p className="eyebrow mb-5">{title}</p>

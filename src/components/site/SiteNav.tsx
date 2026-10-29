@@ -13,26 +13,20 @@ const nav = [
 ] as const;
 
 export function SiteNav() {
-  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const cartCount = useCart((s) => s.items.reduce((a, b) => a + b.qty, 0));
   const wishCount = useWishlist((s) => s.items.length);
 
+  const displayCartCount = mounted ? cartCount : 0;
+  const displayWishCount = mounted ? wishCount : 0;
+
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    setMounted(true);
   }, []);
 
   return (
-    <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
-        scrolled
-          ? "bg-ink/85 backdrop-blur-md border-b border-hairline"
-          : "bg-transparent"
-      }`}
-    >
+    <header className="fixed top-0 left-0 right-0 z-50 transition-all duration-500 bg-ink/85 backdrop-blur-md border-b border-hairline">
       <div className="mx-auto max-w-[1500px] px-6 lg:px-12 flex items-center justify-between h-16 lg:h-20">
         <Link to="/" className="flex items-center gap-3 group" aria-label="Root — Truly Natural">
           <img src={ASSETS.logo} alt="Root" className="h-9 w-auto lg:h-10" />
@@ -53,19 +47,31 @@ export function SiteNav() {
         </nav>
 
         <div className="flex items-center gap-5">
-          <Link to="/search" aria-label="Search" className="text-bone/80 hover:text-bone hidden sm:block">
+          <Link
+            to="/search"
+            aria-label="Search"
+            className="text-bone/80 hover:text-bone hidden sm:block"
+          >
             <SearchIcon />
           </Link>
-          <Link to="/account" aria-label="Account" className="text-bone/80 hover:text-bone hidden sm:block">
+          <Link
+            to="/account"
+            aria-label="Account"
+            className="text-bone/80 hover:text-bone hidden sm:block"
+          >
             <UserIcon />
           </Link>
-          <Link to="/wishlist" aria-label="Wishlist" className="relative text-bone/80 hover:text-bone">
+          <Link
+            to="/wishlist"
+            aria-label="Wishlist"
+            className="relative text-bone/80 hover:text-bone"
+          >
             <HeartIcon />
-            {wishCount > 0 && <Badge>{wishCount}</Badge>}
+            {displayWishCount > 0 && <Badge>{displayWishCount}</Badge>}
           </Link>
           <Link to="/cart" aria-label="Cart" className="relative text-bone/80 hover:text-bone">
             <BagIcon />
-            {cartCount > 0 && <Badge>{cartCount}</Badge>}
+            {displayCartCount > 0 && <Badge>{displayCartCount}</Badge>}
           </Link>
           <button
             className="lg:hidden text-bone/80"

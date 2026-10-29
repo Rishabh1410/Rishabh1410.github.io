@@ -6,7 +6,10 @@ export const Route = createFileRoute("/collections")({
   head: () => ({
     meta: [
       { title: "Collections — Root" },
-      { name: "description", content: "Curated Root collections — by ritual, by ingredient, by season." },
+      {
+        name: "description",
+        content: "Curated Root collections — by ritual, by ingredient, by season.",
+      },
       { property: "og:title", content: "Root Collections" },
       { property: "og:description", content: "Curated rituals — by ingredient, by season." },
     ],
@@ -15,16 +18,36 @@ export const Route = createFileRoute("/collections")({
 });
 
 const collections = [
-  { slug: "glow-ritual", title: "The Glow Ritual", count: 3, image: ASSETS.collection, desc: "Drops, pack, ritual — for radiance returned slowly." },
-  { slug: "everyday-care", title: "Everyday Care", count: 2, image: ASSETS.herbalShampoo, desc: "The quiet basics, used often." },
-  { slug: "monsoon-edit", title: "Monsoon Edit", count: 3, image: ASSETS.glowFacePack, desc: "Cooling botanicals for warmer months." },
+  {
+    slug: "glow-ritual",
+    title: "The Glow Ritual",
+    count: 3,
+    image: ASSETS.collection,
+    desc: "Drops, pack, ritual — for radiance returned slowly.",
+  },
+  {
+    slug: "everyday-care",
+    title: "Everyday Care",
+    count: 2,
+    image: ASSETS.herbalShampoo,
+    desc: "The quiet basics, used often.",
+  },
+  {
+    slug: "monsoon-edit",
+    title: "Monsoon Edit",
+    count: 3,
+    image: ASSETS.glowFacePack,
+    desc: "Cooling botanicals for warmer months.",
+  },
 ];
 
 function Collections() {
   return (
     <div className="pt-32 pb-32">
       <header className="mx-auto max-w-[1500px] px-6 lg:px-12 mb-20">
-        <Reveal><p className="eyebrow mb-6">Collections</p></Reveal>
+        <Reveal>
+          <p className="eyebrow mb-6">Collections</p>
+        </Reveal>
         <Reveal delay={100}>
           <h1 className="font-display text-6xl md:text-7xl lg:text-8xl text-bone leading-[1.02] max-w-3xl">
             Curated by ritual.
@@ -41,13 +64,23 @@ function Collections() {
             >
               <div className="grid lg:grid-cols-12 items-center">
                 <div className="lg:col-span-5 aspect-[4/3] lg:aspect-[5/4] overflow-hidden">
-                  <img src={c.image} alt={c.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1400ms]" />
+                  <img
+                    src={c.image}
+                    alt={c.title}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1400ms]"
+                  />
                 </div>
                 <div className="lg:col-span-7 p-10 lg:p-16">
                   <p className="eyebrow text-emerald mb-6">0{i + 1}</p>
-                  <h2 className="font-display text-5xl md:text-6xl text-bone leading-[1.05]">{c.title}</h2>
+                  <h2 className="font-display text-5xl md:text-6xl text-bone leading-[1.05]">
+                    {c.title}
+                  </h2>
                   <p className="text-bone/65 mt-6 max-w-md leading-[1.8]">{c.desc}</p>
-                  <p className="mt-10 text-bone/50 text-[11px] tracking-[0.24em] uppercase">{c.count} Products · Explore →</p>
+                  <p className="mt-10 text-bone/50 text-[11px] tracking-[0.24em] uppercase">
+                    {c.count} Products · Explore →
+                  </p>
                 </div>
               </div>
             </Link>

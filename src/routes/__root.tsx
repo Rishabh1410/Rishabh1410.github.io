@@ -13,6 +13,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteNav } from "@/components/site/SiteNav";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { LinkButton } from "@/components/site/Button";
+import { useCartSync } from "@/hooks/useCartSync";
+import { useWishlistSync } from "@/hooks/useWishlistSync";
 
 function NotFoundComponent() {
   return (
@@ -23,11 +25,16 @@ function NotFoundComponent() {
           This page has wandered off the path.
         </h1>
         <p className="text-bone/65 mb-10">
-          The page you are looking for is no longer here. Return to the beginning, or explore the collection.
+          The page you are looking for is no longer here. Return to the beginning, or explore the
+          collection.
         </p>
         <div className="flex gap-3 justify-center flex-wrap">
-          <LinkButton to="/" variant="filled">Return Home</LinkButton>
-          <LinkButton to="/shop" variant="ghost">Shop the Collection</LinkButton>
+          <LinkButton to="/" variant="filled">
+            Return Home
+          </LinkButton>
+          <LinkButton to="/shop" variant="ghost">
+            Shop the Collection
+          </LinkButton>
         </div>
       </div>
     </div>
@@ -45,7 +52,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       <div className="max-w-md text-center">
         <p className="eyebrow mb-6">Something went wrong</p>
         <h1 className="font-display text-4xl text-bone mb-4">A small pause.</h1>
-        <p className="text-bone/65 mb-8">Please try again — it usually resolves on a second attempt.</p>
+        <p className="text-bone/65 mb-8">
+          Please try again — it usually resolves on a second attempt.
+        </p>
         <button
           onClick={() => {
             router.invalidate();
@@ -74,7 +83,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "author", content: "Root — Truly Natural" },
       { name: "theme-color", content: "#0B0B0B" },
       { property: "og:title", content: "Root — Truly Natural" },
-      { property: "og:description", content: "Pure. Gentle. Honest. Handcrafted natural skincare." },
+      {
+        property: "og:description",
+        content: "Pure. Gentle. Honest. Handcrafted natural skincare.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@trulyroot" },
@@ -111,6 +123,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useCartSync();
+  useWishlistSync();
   return (
     <QueryClientProvider client={queryClient}>
       <SiteNav />

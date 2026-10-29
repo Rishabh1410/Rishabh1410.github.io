@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://trulyroot.com/sitemap.xml

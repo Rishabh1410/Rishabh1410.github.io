@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { products } from "@/data/products";
+import { useState, useEffect, useMemo } from "react";
+import { shopService } from "@/services/shopService";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Reveal } from "@/components/site/Reveal";
-import { useState, useMemo } from "react";
+import { Product } from "@/types";
 
 export const Route = createFileRoute("/search")({
   head: () => ({
@@ -15,7 +16,17 @@ export const Route = createFileRoute("/search")({
 });
 
 function Search() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
+
+  useEffect(() => {
+    shopService.getProducts().then((data) => {
+      setProducts(data);
+      setLoading(false);
+    });
+  }, []);
+
   const results = useMemo(
     () =>
       q.trim()
@@ -25,14 +36,26 @@ function Search() {
               .includes(q.trim().toLowerCase()),
           )
         : products,
-    [q],
+    [q, products],
   );
+
+  if (loading) {
+    return (
+      <div className="pt-40 pb-40 text-center">
+        <p className="eyebrow animate-pulse">Scanning formulation archives...</p>
+      </div>
+    );
+  }
   return (
     <div className="pt-32 pb-32">
       <header className="mx-auto max-w-[1500px] px-6 lg:px-12 mb-12">
-        <Reveal><p className="eyebrow mb-6">Search</p></Reveal>
+        <Reveal>
+          <p className="eyebrow mb-6">Search</p>
+        </Reveal>
         <Reveal delay={100}>
-          <h1 className="font-display text-6xl md:text-7xl text-bone leading-[1.02]">What are you looking for?</h1>
+          <h1 className="font-display text-6xl md:text-7xl text-bone leading-[1.02]">
+            What are you looking for?
+          </h1>
         </Reveal>
         <Reveal delay={200}>
           <div className="mt-12 border-b border-hairline pb-4 max-w-2xl">
@@ -48,10 +71,18 @@ function Search() {
       </header>
       <div className="mx-auto max-w-[1500px] px-6 lg:px-12">
         {results.length === 0 ? (
-          <p className="text-bone/55">Nothing matched. <Link to="/shop" className="link-underline text-bone">View the full collection</Link>.</p>
+          <p className="text-bone/55">
+            Nothing matched.{" "}
+            <Link to="/shop" className="link-underline text-bone">
+              View the full collection
+            </Link>
+            .
+          </p>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-10">
-            {results.map((p) => <ProductCard key={p.slug} product={p} large />)}
+            {results.map((p) => (
+              <ProductCard key={p.slug} product={p} large />
+            ))}
           </div>
         )}
       </div>

@@ -1,33 +1,146 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useAuth } from "@/hooks/useAuth";
+import { authService } from "@/services/authService";
+import { Button } from "@/components/site/Button";
+import { lazy, Suspense } from "react";
+import { AuthForms } from "@/components/auth/AuthForms";
+
+const AdminDashboard = lazy(() =>
+  import("@/components/admin/AdminDashboard").then((m) => ({ default: m.AdminDashboard })),
+);
 
 export const Route = createFileRoute("/account/")({
   head: () => ({
     meta: [
       { title: "Account — Root" },
-      { name: "description", content: "Your Root account." },
+      { name: "description", content: "Your Root account profile and security settings." },
     ],
   }),
   component: Overview,
 });
 
 function Overview() {
-  return (
-    <div className="bg-charcoal p-10 lg:p-14">
-      <p className="eyebrow mb-6">Sign in</p>
-      <h2 className="font-display text-4xl text-bone mb-8">Welcome to your account.</h2>
-      <form onSubmit={(e) => e.preventDefault()} className="space-y-5 max-w-md">
-        <label className="block">
-          <span className="eyebrow text-bone/55 block mb-2">Email</span>
-          <input type="email" className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-3 text-bone" />
-        </label>
-        <label className="block">
-          <span className="eyebrow text-bone/55 block mb-2">Password</span>
-          <input type="password" className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-3 text-bone" />
-        </label>
-        <button disabled className="w-full mt-6 px-8 py-4 text-[11px] tracking-[0.24em] uppercase bg-bone/10 text-bone/40 border border-hairline cursor-not-allowed">
-          Sign In — Coming Soon
-        </button>
-      </form>
-    </div>
-  );
+  const { user, loading } = useAuth();
+  const [adminView, setAdminView] = useState<"profile" | "admin">("profile");
+
+  if (loading) {
+    return (
+      <div className="bg-charcoal p-10 lg:p-14 flex items-center justify-center min-h-[350px]">
+        <div className="text-center">
+          <p className="eyebrow animate-pulse">Obtaining secure session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Render Authenticated Overview
+  if (user) {
+    if (adminView === "admin" && user.role === "admin") {
+      return (
+        <div className="bg-charcoal p-10 lg:p-14 animate-fade-in">
+          <Suspense
+            fallback={
+              <div className="text-center py-24 eyebrow animate-pulse">
+                Initializing Administrative Workspace...
+              </div>
+            }
+          >
+            <AdminDashboard onBack={() => setAdminView("profile")} />
+          </Suspense>
+        </div>
+      );
+    }
+
+    const formattedDate = user.createdAt
+      ? new Date(user.createdAt).toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        })
+      : "Recently joined";
+
+    return (
+      <div className="bg-charcoal p-10 lg:p-14 space-y-10 animate-fade-in">
+        <div>
+          <p className="eyebrow mb-6">Profile overview</p>
+          <h2 className="font-display text-4xl text-bone mb-2">
+            Hello, {user.fullName || user.email.split("@")[0]}.
+          </h2>
+          <p className="text-bone/55 text-xs tracking-wider">
+            You are securely logged into your Root profile.
+          </p>
+        </div>
+
+        {/* Profile Attributes Details */}
+        <div className="border-t border-hairline pt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <span className="eyebrow text-bone/45 block mb-1">Email address</span>
+            <span className="text-bone font-medium">{user.email}</span>
+          </div>
+          <div>
+            <span className="eyebrow text-bone/45 block mb-1">Full name</span>
+            <span className="text-bone font-medium">{user.fullName || "Not provided"}</span>
+          </div>
+          <div>
+            <span className="eyebrow text-bone/45 block mb-1">Account role</span>
+            <span className="inline-flex items-center gap-2 mt-1">
+              <span
+                className={`text-[9px] tracking-[0.2em] uppercase font-bold px-3 py-1 border ${
+                  user.role === "admin"
+                    ? "bg-emerald/10 border-emerald text-emerald"
+                    : "bg-bone/5 border-bone/20 text-bone/80"
+                }`}
+              >
+                {user.role || "customer"}
+              </span>
+            </span>
+          </div>
+          <div>
+            <span className="eyebrow text-bone/45 block mb-1">Member since</span>
+            <span className="text-bone font-medium">{formattedDate}</span>
+          </div>
+        </div>
+
+        {/* Admin Dashboard Actions (Role Based Access Control) */}
+        {user.role === "admin" && (
+          <div className="border border-emerald/30 bg-emerald/[0.03] p-6 lg:p-8 space-y-4">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-emerald animate-ping"></span>
+              <p className="eyebrow text-emerald">Admin control panel active</p>
+            </div>
+            <h3 className="font-display text-2xl text-bone">Administrative Workspace</h3>
+            <p className="text-bone/65 text-xs leading-relaxed max-w-xl">
+              Access the high-performance unified dashboard to manage the catalog inventory, review
+              revenue trends, oversee orders pipeline, manage coupon codes, and customize homepage
+              content.
+            </p>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setAdminView("admin")}
+                className="px-6 py-3 bg-emerald hover:bg-forest text-[10px] tracking-widest uppercase text-bone font-bold transition-all duration-300"
+              >
+                🔓 Access Workspace Control Center
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Sign Out Button */}
+        <div className="border-t border-hairline pt-8 flex justify-end">
+          <Button
+            onClick={() => authService.logout()}
+            variant="ghost"
+            className="border-bone/30 hover:bg-red-500/10 hover:border-red-500/40 hover:text-red-400"
+          >
+            Sign Out
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Unauthenticated user - show Auth Forms
+  return <AuthForms />;
 }

@@ -12,14 +12,26 @@ const links = [
   { to: "/policies/disclaimer", label: "Disclaimer" },
 ] as const;
 
-export function PolicyLayout({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
+export function PolicyLayout({
+  title,
+  updated,
+  children,
+}: {
+  title: string;
+  updated: string;
+  children: ReactNode;
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
     <div className="pt-32 pb-32">
       <header className="mx-auto max-w-[1500px] px-6 lg:px-12 mb-16">
-        <Reveal><p className="eyebrow mb-6">Policies</p></Reveal>
+        <Reveal>
+          <p className="eyebrow mb-6">Policies</p>
+        </Reveal>
         <Reveal delay={100}>
-          <h1 className="font-display text-5xl md:text-6xl lg:text-7xl text-bone leading-[1.02] max-w-4xl">{title}</h1>
+          <h1 className="font-display text-5xl md:text-6xl lg:text-7xl text-bone leading-[1.02] max-w-4xl">
+            {title}
+          </h1>
         </Reveal>
         <Reveal delay={200}>
           <p className="eyebrow text-bone/55 mt-8">Last updated · {updated}</p>

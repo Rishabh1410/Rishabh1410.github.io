@@ -9,6 +9,7 @@ type CartState = {
   remove: (slug: string) => void;
   setQty: (slug: string, qty: number) => void;
   clear: () => void;
+  setItems: (items: CartItem[]) => void;
 };
 
 export const useCart = create<CartState>()(
@@ -20,21 +21,17 @@ export const useCart = create<CartState>()(
           const existing = s.items.find((i) => i.slug === slug);
           if (existing)
             return {
-              items: s.items.map((i) =>
-                i.slug === slug ? { ...i, qty: i.qty + qty } : i,
-              ),
+              items: s.items.map((i) => (i.slug === slug ? { ...i, qty: i.qty + qty } : i)),
             };
           return { items: [...s.items, { slug, qty }] };
         }),
-      remove: (slug) =>
-        set((s) => ({ items: s.items.filter((i) => i.slug !== slug) })),
+      remove: (slug) => set((s) => ({ items: s.items.filter((i) => i.slug !== slug) })),
       setQty: (slug, qty) =>
         set((s) => ({
-          items: s.items
-            .map((i) => (i.slug === slug ? { ...i, qty } : i))
-            .filter((i) => i.qty > 0),
+          items: s.items.map((i) => (i.slug === slug ? { ...i, qty } : i)).filter((i) => i.qty > 0),
         })),
       clear: () => set({ items: [] }),
+      setItems: (items) => set({ items }),
     }),
     { name: "root-cart" },
   ),
@@ -44,6 +41,7 @@ type WishlistState = {
   items: string[];
   toggle: (slug: string) => void;
   has: (slug: string) => boolean;
+  setItems: (items: string[]) => void;
 };
 
 export const useWishlist = create<WishlistState>()(
@@ -52,11 +50,10 @@ export const useWishlist = create<WishlistState>()(
       items: [],
       toggle: (slug) =>
         set((s) => ({
-          items: s.items.includes(slug)
-            ? s.items.filter((i) => i !== slug)
-            : [...s.items, slug],
+          items: s.items.includes(slug) ? s.items.filter((i) => i !== slug) : [...s.items, slug],
         })),
       has: (slug) => get().items.includes(slug),
+      setItems: (items) => set({ items }),
     }),
     { name: "root-wishlist" },
   ),

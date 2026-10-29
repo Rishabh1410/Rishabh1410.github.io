@@ -1,0 +1,6 @@
+{
+  "name": "Root — Nature Crafted Experience",
+  "description": "An elegant, truly organic personal care e-commerce store with natural product collections, curated journals, ingredients showcase, and secure order processing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

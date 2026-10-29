@@ -37,12 +37,45 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+function addCacheHeaders(request: Request, response: Response): Response {
+  if (response.status !== 200) return response;
+
+  const url = new URL(request.url);
+  const path = url.pathname.toLowerCase();
+
+  const isStaticAsset =
+    path.endsWith(".js") ||
+    path.endsWith(".css") ||
+    path.endsWith(".png") ||
+    path.endsWith(".jpg") ||
+    path.endsWith(".jpeg") ||
+    path.endsWith(".webp") ||
+    path.endsWith(".svg") ||
+    path.endsWith(".ico") ||
+    path.endsWith(".woff") ||
+    path.endsWith(".woff2") ||
+    path.endsWith(".ttf");
+
+  if (isStaticAsset) {
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
+
+  return response;
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const rawResponse = await handler.fetch(request, env, ctx);
+      const cachedResponse = addCacheHeaders(request, rawResponse);
+      return await normalizeCatastrophicSsrResponse(cachedResponse);
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

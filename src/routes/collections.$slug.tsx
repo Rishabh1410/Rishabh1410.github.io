@@ -1,7 +1,9 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { products } from "@/data/products";
+import { useState, useEffect } from "react";
+import { shopService } from "@/services/shopService";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Reveal } from "@/components/site/Reveal";
+import { Product } from "@/types";
 
 const meta: Record<string, { title: string; desc: string; slugs: string[] }> = {
   "glow-ritual": {
@@ -40,7 +42,12 @@ export const Route = createFileRoute("/collections/$slug")({
   notFoundComponent: () => (
     <div className="pt-40 text-center px-6">
       <h1 className="font-display text-5xl text-bone">Collection not found</h1>
-      <Link to="/collections" className="link-underline mt-6 inline-block text-bone/70 text-[11px] tracking-[0.24em] uppercase">All collections</Link>
+      <Link
+        to="/collections"
+        className="link-underline mt-6 inline-block text-bone/70 text-[11px] tracking-[0.24em] uppercase"
+      >
+        All collections
+      </Link>
     </div>
   ),
   errorComponent: () => <div className="pt-40 text-center text-bone/60">Something went wrong.</div>,
@@ -49,17 +56,42 @@ export const Route = createFileRoute("/collections/$slug")({
 
 function Collection() {
   const data = Route.useLoaderData();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    shopService.getProducts().then((data) => {
+      setProducts(data);
+      setLoading(false);
+    });
+  }, []);
+
   const items = data.slugs
     .map((s: string) => products.find((p) => p.slug === s))
-    .filter(Boolean) as typeof products;
+    .filter(Boolean) as Product[];
+
+  if (loading) {
+    return (
+      <div className="pt-40 pb-40 text-center">
+        <p className="eyebrow animate-pulse">Filtering collection...</p>
+      </div>
+    );
+  }
   return (
     <div className="pt-32 pb-32">
       <header className="mx-auto max-w-[1500px] px-6 lg:px-12 mb-20">
         <Reveal>
-          <Link to="/collections" className="eyebrow text-bone/55 mb-6 inline-block hover:text-bone">← Collections</Link>
+          <Link
+            to="/collections"
+            className="eyebrow text-bone/55 mb-6 inline-block hover:text-bone"
+          >
+            ← Collections
+          </Link>
         </Reveal>
         <Reveal delay={100}>
-          <h1 className="font-display text-6xl md:text-7xl text-bone leading-[1.04] max-w-3xl">{data.title}</h1>
+          <h1 className="font-display text-6xl md:text-7xl text-bone leading-[1.04] max-w-3xl">
+            {data.title}
+          </h1>
         </Reveal>
         <Reveal delay={200}>
           <p className="text-bone/65 mt-6 max-w-xl leading-[1.8]">{data.desc}</p>

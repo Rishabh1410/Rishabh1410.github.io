@@ -1,0 +1,211 @@
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName?: string;
+  createdAt: string;
+  role?: "customer" | "admin";
+}
+
+export interface ProductVariant {
+  id: string;
+  name: string; // e.g. "15 ml", "50 ml"
+  sku: string;
+  price: number;
+  stock: number;
+  image?: string;
+}
+
+export interface Product {
+  slug: string;
+  name: string;
+  tagline: string;
+  price: number;
+  size: string;
+  image: string;
+  altImage?: string;
+  short: string;
+  benefits: string[];
+  ingredients: string[];
+  directions: string[];
+  howToUse: string[];
+  shelfLife: string;
+  category: string;
+  sku?: string;
+  stock?: number;
+  images?: string[];
+  collections?: string[];
+  variants?: ProductVariant[];
+  isFeatured?: boolean;
+  isTrending?: boolean;
+}
+
+export interface CartItem {
+  productSlug: string;
+  qty: number;
+  product: Product;
+}
+
+export interface OrderItem {
+  id?: string;
+  orderId?: string;
+  productSlug: string;
+  qty: number;
+  price: number;
+}
+
+export interface Order {
+  id: string;
+  userId?: string;
+  email: string;
+  fullName: string;
+  address: string;
+  city: string;
+  postalCode: string;
+  phone: string;
+  totalAmount: number;
+  status:
+    | "pending"
+    | "processing"
+    | "shipped"
+    | "delivered"
+    | "cancelled"
+    | "return_requested"
+    | "returned"
+    | "refunded";
+  createdAt: string;
+  items?: OrderItem[];
+  // Extended fields for Tracking, Returns, and Refund Status
+  trackingNumber?: string;
+  carrier?: string;
+  trackingTimeline?: { status: string; date: string; description: string }[];
+  returnReason?: string;
+  returnDetails?: string;
+  refundStatus?: "none" | "requested" | "approved" | "processed" | "rejected";
+  refundAmount?: number;
+}
+
+export interface AppError {
+  code: string;
+  message: string;
+  originalError?: unknown;
+}
+
+export interface SessionUser {
+  id: string;
+  email?: string;
+  user_metadata?: {
+    full_name?: string;
+    [key: string]: unknown;
+  };
+  created_at?: string;
+}
+
+export interface SupabaseSession {
+  user: SessionUser | null;
+  [key: string]: unknown;
+}
+
+export interface Coupon {
+  code: string;
+  type: "percentage" | "flat";
+  value: number;
+  isActive: boolean;
+  usageCount: number;
+  maxUses?: number;
+  minOrderAmount?: number;
+  expiresAt?: string;
+}
+
+export interface Testimonial {
+  id: string;
+  quote: string;
+  name: string;
+  city: string;
+  isPublished: boolean;
+  rating?: number;
+  createdAt: string;
+}
+
+export interface InstagramTile {
+  id: string;
+  imageUrl: string;
+  likesCount?: number;
+  caption?: string;
+  linkUrl?: string;
+}
+
+export interface FeaturedReel {
+  videoUrl: string;
+  posterUrl: string;
+  title: string;
+  duration: string;
+}
+
+export interface ContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  subject?: string;
+  message: string;
+  createdAt: string;
+  isRead: boolean;
+  replyText?: string;
+  repliedAt?: string;
+}
+
+export interface NewsletterSubscriber {
+  email: string;
+  createdAt: string;
+  source?: string;
+}
+
+export interface HomepageMedia {
+  heroType: "image" | "video";
+  heroUrl: string;
+  heroPosterUrl?: string;
+  heroTitle?: string;
+  storyImageUrl?: string;
+  sustainabilityImageUrl?: string;
+}
+
+export interface FeaturedVideo {
+  id: string;
+  videoUrl: string;
+  posterUrl?: string;
+  title: string;
+  description?: string;
+  duration?: string;
+  isPublished?: boolean;
+}
+
+export interface InstagramConfig {
+  useApi: boolean;
+  accessToken?: string;
+  userId?: string;
+  username?: string;
+  autoRefresh?: boolean;
+  lastSynced?: string;
+}
+
+export interface HomepageSectionVisibility {
+  hero: boolean;
+  marquee: boolean;
+  story: boolean;
+  featured: boolean;
+  ingredients: boolean;
+  whyRoot: boolean;
+  howToUse: boolean;
+  film: boolean;
+  videos: boolean;
+  testimonials: boolean;
+  sustainability: boolean;
+  instagram: boolean;
+  newsletter: boolean;
+}
+
+export interface ContactSettings {
+  email: string;
+  instagramUrl: string;
+  phone: string;
+  address: string;
+}

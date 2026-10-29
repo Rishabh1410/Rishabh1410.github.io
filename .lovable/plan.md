@@ -7,6 +7,7 @@ A cinematic, editorial site that feels like Aesop / Le Labo crossed with Apple's
 ## Visual System
 
 **Palette (dark-dominant, green as a whisper)**
+
 - Matte Black `#0B0B0B` (primary surface)
 - Charcoal `#161616` (cards, elevated)
 - Warm White `#F4EFE6` (alt sections, hero backdrops echoing the Glow Face Pack photo)
@@ -15,11 +16,13 @@ A cinematic, editorial site that feels like Aesop / Le Labo crossed with Apple's
 - Bone text `#E9E4D8` on dark, Ink `#0B0B0B` on light
 
 **Typography**
-- Display: *Cormorant Garamond* — large editorial headlines, generous leading
-- UI / Body: *Inter Tight* — quiet, modern, 16–18px, wide tracking on small caps
+
+- Display: _Cormorant Garamond_ — large editorial headlines, generous leading
+- UI / Body: _Inter Tight_ — quiet, modern, 16–18px, wide tracking on small caps
 - Eyebrow labels: small-caps Inter Tight, +0.18em tracking
 
 **Motion**
+
 - Lenis-style smooth scroll
 - Section reveal: fade + 24px rise, staggered
 - Hero: subtle parallax on product image, slow ken-burns
@@ -27,6 +30,7 @@ A cinematic, editorial site that feels like Aesop / Le Labo crossed with Apple's
 - Page transitions: black curtain wipe between routes
 
 **Logo handling**
+
 - Use `root_logo_without_BG.png` as-is, with a one-time upscale pass for sharpness. No color, mark, or wordmark changes.
 
 ---
@@ -66,7 +70,7 @@ Each route gets its own `head()` with unique title + description + og tags. `og:
 
 ## Homepage Flow (12 acts)
 
-1. **Hero** — Full-bleed warm-white frame holding the Glow Face Pack hero shot; oversized serif headline split across three lines: *Pure. / Gentle. / Honest.* Tagline beneath in small-caps. Two CTAs: "Shop the Collection" (filled emerald-on-black) and "Discover Our Story" (ghost). Animated thin vertical scroll indicator.
+1. **Hero** — Full-bleed warm-white frame holding the Glow Face Pack hero shot; oversized serif headline split across three lines: _Pure. / Gentle. / Honest._ Tagline beneath in small-caps. Two CTAs: "Shop the Collection" (filled emerald-on-black) and "Discover Our Story" (ghost). Animated thin vertical scroll indicator.
 2. **Brand Story** — Two-column editorial: left, a single quiet paragraph; right, the group product photo. No marketing fluff — short, human sentences.
 3. **Featured Collection** — Three large product cards (Glow Drops, Glow Face Pack, Herbal Shampoo) using your real photos. Hover swaps to a darker macro crop, reveals Quick View + Wishlist icons.
 4. **Ingredient Philosophy** — Horizontal scroll rail of nine ingredients (Coconut, Almond, Sesame, Black Seed, Calendula, Neem, Rose, Multani Mitti, Sandalwood). Each card: name in serif, purpose, benefits, traditional use. Visuals generated as moody botanical stills (charcoal background).
@@ -104,7 +108,7 @@ Each route gets its own `head()` with unique title + description + og tags. `og:
 ## Commerce State (frontend only, for now)
 
 - Wishlist + Cart + Recently Viewed in `localStorage` via small Zustand stores
-- Checkout page renders the full visual flow (contact → shipping → payment) but the final submit is disabled with a quiet note: *"Checkout activates once payments are connected."*
+- Checkout page renders the full visual flow (contact → shipping → payment) but the final submit is disabled with a quiet note: _"Checkout activates once payments are connected."_
 - All product data lives in `src/data/products.ts` so swapping to Shopify later is a single integration point
 
 When you're ready to take real orders, enable Shopify and we'll wire the same UI to live data.

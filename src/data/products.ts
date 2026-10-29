@@ -3,6 +3,9 @@ import glowDrops from "@/assets/glow-drops.jpg.asset.json";
 import glowFacePack from "@/assets/glow-face-pack.jpg.asset.json";
 import herbalShampoo from "@/assets/herbal-shampoo.jpg.asset.json";
 import rootCollection from "@/assets/root-collection.jpg.asset.json";
+import type { Product } from "@/types";
+
+export type { Product };
 
 export const ASSETS = {
   logo: logo.url,
@@ -10,23 +13,6 @@ export const ASSETS = {
   glowFacePack: glowFacePack.url,
   herbalShampoo: herbalShampoo.url,
   collection: rootCollection.url,
-};
-
-export type Product = {
-  slug: string;
-  name: string;
-  tagline: string;
-  price: number;
-  size: string;
-  image: string;
-  altImage?: string;
-  short: string;
-  benefits: string[];
-  ingredients: string[];
-  directions: string[];
-  howToUse: string[];
-  shelfLife: string;
-  category: "face" | "hair" | "body";
 };
 
 export const products: Product[] = [
@@ -82,23 +68,13 @@ export const products: Product[] = [
       "Soft, comforting finish",
       "Made in small batches",
     ],
-    ingredients: [
-      "Multani mitti",
-      "Sandalwood",
-      "Rose",
-      "Neem",
-      "Turmeric",
-    ],
+    ingredients: ["Multani mitti", "Sandalwood", "Rose", "Neem", "Turmeric"],
     directions: [
       "Mix one teaspoon with rose water.",
       "Apply an even layer to clean skin.",
       "Rinse after 10 minutes.",
     ],
-    howToUse: [
-      "Use once or twice a week.",
-      "Avoid the eye area.",
-      "Follow with Glow Drops.",
-    ],
+    howToUse: ["Use once or twice a week.", "Avoid the eye area.", "Follow with Glow Drops."],
     shelfLife: "9 months. Keep dry and sealed.",
     category: "face",
   },
@@ -118,18 +94,8 @@ export const products: Product[] = [
       "Calms scalp",
       "Free of sulphates and silicones",
     ],
-    ingredients: [
-      "Hibiscus",
-      "Amla",
-      "Bhringraj",
-      "Neem",
-      "Coconut",
-    ],
-    directions: [
-      "Apply to wet hair.",
-      "Massage into the scalp.",
-      "Rinse thoroughly.",
-    ],
+    ingredients: ["Hibiscus", "Amla", "Bhringraj", "Neem", "Coconut"],
+    directions: ["Apply to wet hair.", "Massage into the scalp.", "Rinse thoroughly."],
     howToUse: [
       "Use 2–3 times a week.",
       "Pair with a natural conditioner.",
@@ -141,20 +107,73 @@ export const products: Product[] = [
 ];
 
 export const ingredients = [
-  { name: "Coconut Oil", purpose: "Deep nourishment", use: "Pressed from sun-dried kernels for centuries across the Indian coastline.", benefit: "Locks in moisture, calms dry skin." },
-  { name: "Almond Oil", purpose: "Vitamin-rich softness", use: "A traditional carrier oil for facial massage and post-bath rituals.", benefit: "Smooths and gently brightens." },
-  { name: "Sesame Oil", purpose: "Warmth and protection", use: "Ayurveda's oldest skin oil, prized in Abhyanga rituals.", benefit: "Strengthens the skin barrier." },
-  { name: "Black Seed Oil", purpose: "Quiet restoration", use: "Cold-pressed from Nigella sativa, used since antiquity.", benefit: "Soothes, balances, restores." },
-  { name: "Calendula", purpose: "Gentle calm", use: "Sun-dried petals infused slowly into oil.", benefit: "Reduces redness, comforts sensitive skin." },
-  { name: "Neem", purpose: "Clarity", use: "The village pharmacy of India — leaf, bark and seed.", benefit: "Purifies without stripping." },
-  { name: "Rose", purpose: "Hydration and grace", use: "Steam-distilled from Damask petals at dawn.", benefit: "Tones, hydrates, lifts the mood." },
-  { name: "Multani Mitti", purpose: "Slow detox", use: "Mineral-rich clay from the foothills of the Aravallis.", benefit: "Draws out impurities, returns clarity." },
-  { name: "Sandalwood", purpose: "Cooling balance", use: "Stone-ground heartwood, used in temples and home rituals.", benefit: "Calms heat, evens tone." },
+  {
+    name: "Coconut Oil",
+    purpose: "Deep nourishment",
+    use: "Pressed from sun-dried kernels for centuries across the Indian coastline.",
+    benefit: "Locks in moisture, calms dry skin.",
+  },
+  {
+    name: "Almond Oil",
+    purpose: "Vitamin-rich softness",
+    use: "A traditional carrier oil for facial massage and post-bath rituals.",
+    benefit: "Smooths and gently brightens.",
+  },
+  {
+    name: "Sesame Oil",
+    purpose: "Warmth and protection",
+    use: "Ayurveda's oldest skin oil, prized in Abhyanga rituals.",
+    benefit: "Strengthens the skin barrier.",
+  },
+  {
+    name: "Black Seed Oil",
+    purpose: "Quiet restoration",
+    use: "Cold-pressed from Nigella sativa, used since antiquity.",
+    benefit: "Soothes, balances, restores.",
+  },
+  {
+    name: "Calendula",
+    purpose: "Gentle calm",
+    use: "Sun-dried petals infused slowly into oil.",
+    benefit: "Reduces redness, comforts sensitive skin.",
+  },
+  {
+    name: "Neem",
+    purpose: "Clarity",
+    use: "The village pharmacy of India — leaf, bark and seed.",
+    benefit: "Purifies without stripping.",
+  },
+  {
+    name: "Rose",
+    purpose: "Hydration and grace",
+    use: "Steam-distilled from Damask petals at dawn.",
+    benefit: "Tones, hydrates, lifts the mood.",
+  },
+  {
+    name: "Multani Mitti",
+    purpose: "Slow detox",
+    use: "Mineral-rich clay from the foothills of the Aravallis.",
+    benefit: "Draws out impurities, returns clarity.",
+  },
+  {
+    name: "Sandalwood",
+    purpose: "Cooling balance",
+    use: "Stone-ground heartwood, used in temples and home rituals.",
+    benefit: "Calms heat, evens tone.",
+  },
 ];
 
 export const testimonials = [
-  { quote: "It feels less like skincare and more like a quiet pause in the day.", name: "Ananya R.", city: "Mumbai" },
-  { quote: "The Glow Drops have replaced three bottles on my shelf.", name: "Meera S.", city: "Bengaluru" },
+  {
+    quote: "It feels less like skincare and more like a quiet pause in the day.",
+    name: "Ananya R.",
+    city: "Mumbai",
+  },
+  {
+    quote: "The Glow Drops have replaced three bottles on my shelf.",
+    name: "Meera S.",
+    city: "Bengaluru",
+  },
   { quote: "Honest products. You can smell the difference.", name: "Kabir J.", city: "Delhi" },
   { quote: "Skin feels calm again. That is everything.", name: "Tara N.", city: "Pune" },
 ];
