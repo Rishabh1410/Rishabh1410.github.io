@@ -13,6 +13,7 @@ import {
   Link as LinkIcon,
 } from "lucide-react";
 import { processMultipleImageFiles } from "@/lib/imageUtils";
+import { uploadMediaToStorage } from "@/lib/supabase";
 import { showToast } from "@/lib/toast";
 
 interface ProductImageUploadProps {
@@ -37,16 +38,29 @@ export function ProductImageUpload({ images, onChange }: ProductImageUploadProps
     setProgress({ current: 0, total: files.length });
 
     try {
-      const processed = await processMultipleImageFiles(files, (current, total) => {
-        setProgress({ current, total });
-      });
+      const fileArray = Array.from(files);
+      const uploadedUrls: string[] = [];
 
-      if (processed.length > 0) {
-        const nextImages = [...images, ...processed];
+      for (let i = 0; i < fileArray.length; i++) {
+        const file = fileArray[i];
+        setProgress({ current: i + 1, total: fileArray.length });
+        const cloudUrl = await uploadMediaToStorage(file, "products");
+        if (cloudUrl) {
+          uploadedUrls.push(cloudUrl);
+        } else {
+          const [compressed] = await processMultipleImageFiles([file]);
+          if (compressed) {
+            uploadedUrls.push(compressed);
+          }
+        }
+      }
+
+      if (uploadedUrls.length > 0) {
+        const nextImages = [...images, ...uploadedUrls];
         onChange(nextImages);
         showToast.success(
           "Images Uploaded",
-          `Successfully processed and attached ${processed.length} image${processed.length > 1 ? "s" : ""} to product gallery.`,
+          `Successfully processed and attached ${uploadedUrls.length} image${uploadedUrls.length > 1 ? "s" : ""} to product gallery.`,
         );
       } else {
         showToast.error("Upload Warning", "No valid image files found to upload.");

@@ -2,6 +2,7 @@ export interface UserProfile {
   id: string;
   email: string;
   fullName?: string;
+  phone?: string;
   createdAt: string;
   role?: "customer" | "admin";
 }
@@ -11,6 +12,7 @@ export interface ProductVariant {
   name: string; // e.g. "15 ml", "50 ml"
   sku: string;
   price: number;
+  compareAtPrice?: number;
   stock: number;
   image?: string;
 }
@@ -20,6 +22,8 @@ export interface Product {
   name: string;
   tagline: string;
   price: number;
+  compareAtPrice?: number;
+  saleBadge?: string;
   size: string;
   image: string;
   altImage?: string;
@@ -60,9 +64,17 @@ export interface Order {
   fullName: string;
   address: string;
   city: string;
+  state?: string;
   postalCode: string;
   phone: string;
   totalAmount: number;
+  subtotal?: number;
+  discountAmount?: number;
+  shippingCost?: number;
+  taxAmount?: number;
+  couponCode?: string;
+  paymentMethod?: "cod" | "upi" | "card";
+  paymentStatus?: "pending" | "collected" | "completed" | "failed" | "refunded";
   status:
     | "pending"
     | "processing"
@@ -160,9 +172,11 @@ export interface NewsletterSubscriber {
 }
 
 export interface HomepageMedia {
+  logoUrl?: string;
   heroType: "image" | "video";
   heroUrl: string;
   heroPosterUrl?: string;
+  heroSecondaryUrl?: string;
   heroTitle?: string;
   storyImageUrl?: string;
   sustainabilityImageUrl?: string;
@@ -204,8 +218,83 @@ export interface HomepageSectionVisibility {
 }
 
 export interface ContactSettings {
+  brandName?: string;
+  tagline?: string;
+  gstin?: string;
+  defaultCarrier?: string;
   email: string;
   instagramUrl: string;
   phone: string;
   address: string;
+  whatsappNumber?: string;
+  whatsappOrdersEnabled?: boolean;
+  whatsappCallmebotKey?: string;
+  whatsappWebhookUrl?: string;
+  emailNotificationsEnabled?: boolean;
+  notificationEmail?: string;
+  resendApiKey?: string;
+  brevoApiKey?: string;
+  emailWebhookUrl?: string;
+  emailSenderAddress?: string;
+}
+
+export interface SaleConfig {
+  enabled: boolean;
+  bannerText: string;
+  ctaText?: string;
+  ctaLink?: string;
+}
+
+export interface AdminPermissionEntry {
+  email: string;
+  role: "admin" | "revoked";
+  addedBy?: string;
+  createdAt: string;
+  updatedAt?: string;
+  isOwner?: boolean;
+}
+
+export interface HomepageCopy {
+  heroEyebrow: string;
+  heroTitleLine1: string;
+  heroTitleLine2: string;
+  heroTitleAccent: string;
+  heroSubtitle: string;
+  heroPrimaryCta: string;
+  heroSecondaryCta: string;
+  marqueeItems: string[];
+  storyEyebrow: string;
+  storyTitlePrefix: string;
+  storyTitleAccent: string;
+  storyParagraph1: string;
+  storyParagraph2: string;
+  storyCta: string;
+  featuredEyebrow: string;
+  featuredTitle: string;
+  featuredCta: string;
+  ingredientsEyebrow: string;
+  ingredientsTitleLine1: string;
+  ingredientsTitleAccent: string;
+  ingredientsSubtitle: string;
+  whyRootEyebrow: string;
+  whyRootTitle: string;
+  whyRootPillars: { number: string; title: string; description: string }[];
+  howToUseEyebrow: string;
+  howToUseTitle: string;
+  howToUseSteps: { numeral: string; title: string; description: string }[];
+  filmEyebrow: string;
+  filmTitle: string;
+  filmSubtitle: string;
+  filmCta: string;
+  testimonialsEyebrow: string;
+  sustainabilityEyebrow: string;
+  sustainabilityTitle: string;
+  sustainabilityItems: { title: string; description: string }[];
+  instagramTitle: string;
+  instagramCta: string;
+  newsletterEyebrow: string;
+  newsletterTitleLine1: string;
+  newsletterTitleAccent: string;
+  newsletterPlaceholder: string;
+  newsletterButton: string;
 }

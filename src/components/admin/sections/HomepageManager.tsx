@@ -32,11 +32,14 @@ import {
 } from "lucide-react";
 import { showToast } from "@/lib/toast";
 import { compressAndReadFile } from "@/lib/imageUtils";
+import { uploadMediaToStorage } from "@/lib/supabase";
+import { SmartVideoPlayer } from "@/components/site/SmartVideoPlayer";
 import { SectionVisibilityManager } from "./SectionVisibilityManager";
+import { HomepageCopyEditor } from "./HomepageCopyEditor";
 
 export function HomepageManager() {
   const [activeTab, setActiveTab] = useState<
-    "visibility" | "media" | "reel" | "videos" | "instagram" | "testimonials" | "newsletter"
+    "visibility" | "copy" | "media" | "reel" | "videos" | "instagram" | "testimonials" | "newsletter"
   >("visibility");
 
   // State arrays
@@ -84,6 +87,7 @@ export function HomepageManager() {
   const [reelDuration, setReelDuration] = useState("");
 
   // Homepage Media Form
+  const [mediaLogoUrl, setMediaLogoUrl] = useState("");
   const [mediaHeroType, setMediaHeroType] = useState<"image" | "video">("image");
   const [mediaHeroUrl, setMediaHeroUrl] = useState("");
   const [mediaHeroPosterUrl, setMediaHeroPosterUrl] = useState("");
@@ -120,6 +124,7 @@ export function HomepageManager() {
 
     const m = adminService.getHomepageMedia();
     setHomepageMedia(m);
+    setMediaLogoUrl(m.logoUrl || ASSETS.logo);
     setMediaHeroType(m.heroType || "image");
     setMediaHeroUrl(m.heroUrl || "");
     setMediaHeroPosterUrl(m.heroPosterUrl || "");
@@ -137,6 +142,12 @@ export function HomepageManager() {
     setApiUsername(c.username || "");
     setApiAutoRefresh(c.autoRefresh || false);
 
+    adminService.loadPrivateSettingsAsync().then((secrets) => {
+      if (secrets.instagramAccessToken) {
+        setApiAccessToken(secrets.instagramAccessToken);
+      }
+    });
+
     setLoading(false);
   };
 
@@ -144,15 +155,21 @@ export function HomepageManager() {
     loadAll();
   }, []);
 
-  // --- MANUAL COMPILING OF FILE UPLOADS ---
-  const handleFileUpload = async (file: File, callback: (base64: string) => void) => {
+  // --- CLOUD STORAGE & OPTIMIZED MEDIA UPLOAD ---
+  const handleFileUpload = async (file: File, callback: (url: string) => void) => {
     if (!file) return;
 
     if (file.type.startsWith("image/")) {
       try {
+        const cloudUrl = await uploadMediaToStorage(file, "cms");
+        if (cloudUrl) {
+          callback(cloudUrl);
+          showToast.success("Image Uploaded", `${file.name} saved to Supabase Storage.`);
+          return;
+        }
         const optimized = await compressAndReadFile(file, 1600, 1600, 0.85);
         callback(optimized);
-        showToast.success("Image Optimized", `${file.name} compressed and uploaded successfully.`);
+        showToast.success("Image Optimized", `${file.name} compressed and attached.`);
       } catch (err) {
         console.error("Image processing error:", err);
         showToast.error(
@@ -164,21 +181,23 @@ export function HomepageManager() {
     }
 
     if (file.type.startsWith("video/")) {
-      if (file.size > 25 * 1024 * 1024) {
+      if (file.size > 48 * 1024 * 1024) {
         showToast.error(
-          "Video Exceeds 25MB",
-          "For fast streaming and browser memory, videos over 25MB should be linked via an external MP4/CDN URL (e.g. AWS S3, Cloudflare, Coverr, Vimeo direct link).",
+          "Video Exceeds 48MB Free-Tier Cap",
+          "For fast streaming within Supabase's 50MB limit, compress your clip below 48MB or paste an external MP4/CDN URL.",
         );
         return;
       }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === "string") {
-          callback(reader.result);
-          showToast.success("Video Uploaded", `${file.name} ready for playback.`);
-        }
-      };
-      reader.readAsDataURL(file);
+      const cloudUrl = await uploadMediaToStorage(file, "videos");
+      if (cloudUrl) {
+        callback(cloudUrl);
+        showToast.success("Video Uploaded", `${file.name} uploaded to Supabase Storage.`);
+        return;
+      }
+      showToast.error(
+        "Cloud Storage Required",
+        "Large videos cannot be stored in browser localStorage. Sign in as Admin with Supabase Storage active or paste an external MP4 URL.",
+      );
       return;
     }
 
@@ -268,6 +287,7 @@ export function HomepageManager() {
       return;
     }
     const updated: HomepageMedia = {
+      logoUrl: mediaLogoUrl.trim() || ASSETS.logo,
       heroType: mediaHeroType,
       heroUrl: mediaHeroUrl.trim(),
       heroPosterUrl: mediaHeroPosterUrl.trim() || ASSETS.collection,
@@ -599,6 +619,7 @@ export function HomepageManager() {
         <div className="flex flex-wrap gap-2">
           {[
             { id: "visibility", label: "👁️ Section Visibility" },
+            { id: "copy", label: "✍️ Written Copy" },
             { id: "media", label: "🖼️ Homepage Media" },
             { id: "reel", label: "🎥 Cinematic Reel" },
             { id: "videos", label: "📹 Video Rituals" },
@@ -612,6 +633,7 @@ export function HomepageManager() {
                 setActiveTab(
                   tab.id as
                     | "visibility"
+                    | "copy"
                     | "media"
                     | "reel"
                     | "videos"
@@ -641,6 +663,9 @@ export function HomepageManager() {
           {/* --- TAB 0: SECTION VISIBILITY CONTROL --- */}
           {activeTab === "visibility" && <SectionVisibilityManager />}
 
+          {/* --- TAB 0.5: WRITTEN COPY EDITOR --- */}
+          {activeTab === "copy" && <HomepageCopyEditor />}
+
           {/* --- TAB 1: HOMEPAGE MEDIA --- */}
           {activeTab === "media" && (
             <div className="grid lg:grid-cols-12 gap-8 animate-fade-in">
@@ -653,13 +678,30 @@ export function HomepageManager() {
                 </p>
 
                 <div className="space-y-4">
+                  {/* Brand Logo */}
+                  <div className="space-y-2 border-b border-hairline/40 pb-4">
+                    <label className="block">
+                      <span className="eyebrow text-bone/55 block mb-1">
+                        Brand Logo URL (Header, Footer & Metadata)
+                      </span>
+                      <input
+                        type="text"
+                        value={mediaLogoUrl}
+                        onChange={(e) => setMediaLogoUrl(e.target.value)}
+                        placeholder="/assets/root-logo.png or Supabase Storage URL"
+                        className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-1.5 font-mono text-xs text-bone"
+                      />
+                    </label>
+                    <FileDropZone onUpload={setMediaLogoUrl} label="Upload Brand Logo" />
+                  </div>
+
                   {/* Hero Type */}
                   <div>
                     <span className="eyebrow text-bone/55 block mb-2">Hero Banner Media Type</span>
                     <div className="flex gap-4">
                       {[
                         { id: "image", label: "Static Image" },
-                        { id: "video", label: "Ambient Video Clip (.mp4)" },
+                        { id: "video", label: "Video Link / Clip (YouTube, Vimeo, Stream, .mp4)" },
                       ].map((type) => (
                         <label
                           key={type.id}
@@ -682,7 +724,10 @@ export function HomepageManager() {
                   <div className="space-y-2">
                     <label className="block">
                       <span className="eyebrow text-bone/55 block mb-1">
-                        Hero Source URL {mediaHeroType === "video" ? "(.mp4 video)" : "(Image)"}
+                        Hero Source URL{" "}
+                        {mediaHeroType === "video"
+                          ? "(YouTube, Vimeo, Cloudflare/Bunny Stream, or .mp4)"
+                          : "(Image)"}
                       </span>
                       <input
                         type="text"
@@ -691,8 +736,8 @@ export function HomepageManager() {
                         onChange={(e) => setMediaHeroUrl(e.target.value)}
                         placeholder={
                           mediaHeroType === "video"
-                            ? "https://cdn.coverr.co/...mp4"
-                            : "https://images.unsplash.com/..."
+                            ? "https://youtube.com/watch?v=... or https://.../hero.mp4"
+                            : "Supabase root-media URL or /assets/..."
                         }
                         className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-1.5 font-mono text-xs text-bone"
                       />
@@ -737,6 +782,23 @@ export function HomepageManager() {
                     />
                   </label>
 
+                  {/* Our Story Image */}
+                  <div className="space-y-2 border-t border-hairline/40 pt-4">
+                    <label className="block">
+                      <span className="eyebrow text-bone/55 block mb-1">
+                        About / Story Editorial Image URL
+                      </span>
+                      <input
+                        type="text"
+                        value={mediaStoryImageUrl}
+                        onChange={(e) => setMediaStoryImageUrl(e.target.value)}
+                        placeholder="Supabase root-media URL or /assets/..."
+                        className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-1.5 font-mono text-xs text-bone"
+                      />
+                    </label>
+                    <FileDropZone onUpload={setMediaStoryImageUrl} label="Upload Story Image" />
+                  </div>
+
                   {/* Sustainability Section Image */}
                   <div className="space-y-2 border-t border-hairline/40 pt-4">
                     <label className="block">
@@ -747,7 +809,7 @@ export function HomepageManager() {
                         type="text"
                         value={mediaSustainabilityImageUrl}
                         onChange={(e) => setMediaSustainabilityImageUrl(e.target.value)}
-                        placeholder="https://images.unsplash.com/..."
+                        placeholder="Supabase root-media URL or /assets/..."
                         className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-1.5 font-mono text-xs text-bone"
                       />
                     </label>
@@ -772,17 +834,16 @@ export function HomepageManager() {
                   <p className="eyebrow text-bone/45 mb-4">Branding Live Preview</p>
                   <div className="relative aspect-[4/5] bg-ink overflow-hidden border border-hairline">
                     {mediaHeroType === "video" && mediaHeroUrl ? (
-                      <video
-                        key={mediaHeroUrl}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
+                      <SmartVideoPlayer
+                        src={mediaHeroUrl}
                         poster={mediaHeroPosterUrl || ASSETS.collection}
+                        title={mediaHeroTitle || "Hero Video Preview"}
+                        autoplay
+                        muted
+                        loop
+                        controls={false}
                         className="w-full h-full object-cover opacity-80"
-                      >
-                        <source src={mediaHeroUrl} type="video/mp4" />
-                      </video>
+                      />
                     ) : mediaHeroUrl ? (
                       <img src={mediaHeroUrl} alt="" className="w-full h-full object-cover" />
                     ) : (
@@ -846,13 +907,13 @@ export function HomepageManager() {
                     <span className="eyebrow text-bone/55 block mb-1">Video Source URL (.mp4)</span>
                     <input
                       type="text"
-                      required
                       value={reelVideoUrl}
                       onChange={(e) => setReelVideoUrl(e.target.value)}
-                      placeholder="https://cdn.coverr.co/..."
+                      placeholder="https://.../studio-reel.mp4"
                       className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-1.5 text-bone font-mono text-xs"
                     />
                   </label>
+                  <FileDropZone onUpload={setReelVideoUrl} label="Upload Reel Video (<48MB)" accept="video/mp4,video/webm" />
 
                   <div className="space-y-2">
                     <label className="block">
@@ -1564,11 +1625,11 @@ export function HomepageManager() {
                     required
                     value={vidUrl}
                     onChange={(e) => setVidUrl(e.target.value)}
-                    placeholder="https://cdn.coverr.co/..."
+                    placeholder="https://.../video.mp4"
                     className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-1.5 text-bone font-mono text-xs"
                   />
                 </label>
-                <FileDropZone onUpload={setVidUrl} label="Upload Video Clip" accept="video/mp4" />
+                <FileDropZone onUpload={setVidUrl} label="Upload Video Clip (<48MB)" accept="video/mp4,video/webm" />
               </div>
 
               <div className="space-y-2">

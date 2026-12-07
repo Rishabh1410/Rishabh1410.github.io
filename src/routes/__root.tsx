@@ -7,14 +7,18 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { Toaster } from "sonner";
+import { showToast } from "@/lib/toast";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteNav } from "@/components/site/SiteNav";
 import { SiteFooter } from "@/components/site/SiteFooter";
+import { SaleBanner } from "@/components/site/SaleBanner";
 import { LinkButton } from "@/components/site/Button";
 import { useCartSync } from "@/hooks/useCartSync";
 import { useWishlistSync } from "@/hooks/useWishlistSync";
+import { adminService } from "@/services/adminService";
 
 function NotFoundComponent() {
   return (
@@ -125,13 +129,26 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useCartSync();
   useWishlistSync();
+  useEffect(() => {
+    adminService.syncFromSupabase();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const errDesc = params.get("error_description") || params.get("error");
+      if (errDesc) {
+        showToast.error("Sign-In Notice", errDesc);
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+    }
+  }, []);
   return (
     <QueryClientProvider client={queryClient}>
       <SiteNav />
       <main className="min-h-screen">
+        <SaleBanner />
         <Outlet />
       </main>
       <SiteFooter />
+      <Toaster theme="dark" position="bottom-right" richColors />
     </QueryClientProvider>
   );
 }

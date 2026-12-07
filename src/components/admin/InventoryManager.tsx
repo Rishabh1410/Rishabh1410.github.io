@@ -4,6 +4,7 @@ import { shopService } from "@/services/shopService";
 import { useAuth } from "@/hooks/useAuth";
 import { SecurityLogger } from "@/lib/security";
 import { showToast } from "@/lib/toast";
+import { ASSETS } from "@/data/products";
 import { ProductImageUpload } from "./ProductImageUpload";
 
 interface InventoryManagerProps {
@@ -24,6 +25,8 @@ export function InventoryManager({ onBack }: InventoryManagerProps) {
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
   const [price, setPrice] = useState(1000);
+  const [compareAtPrice, setCompareAtPrice] = useState<number | "">("");
+  const [saleBadge, setSaleBadge] = useState("");
   const [size, setSize] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [short, setShort] = useState("");
@@ -109,6 +112,8 @@ export function InventoryManager({ onBack }: InventoryManagerProps) {
     setName("");
     setTagline("");
     setPrice(1000);
+    setCompareAtPrice("");
+    setSaleBadge("");
     setSize("");
     setImages([]);
     setShort("");
@@ -134,6 +139,8 @@ export function InventoryManager({ onBack }: InventoryManagerProps) {
     setName(prod.name);
     setTagline(prod.tagline);
     setPrice(prod.price);
+    setCompareAtPrice(prod.compareAtPrice || "");
+    setSaleBadge(prod.saleBadge || "");
     setSize(prod.size);
 
     // Consolidate images array ensuring prod.image is first
@@ -147,10 +154,9 @@ export function InventoryManager({ onBack }: InventoryManagerProps) {
       }
     }
 
-    // If existing images list is empty and product is herbal-shampoo, provide botanical fallback
-    if (existingList.length === 0 && prod.slug === "herbal-shampoo") {
+    if (existingList.length === 0) {
       existingList.push(
-        "https://images.unsplash.com/photo-1535585209827-a15fcdbc4c2d?auto=format&fit=crop&w=1000&q=80",
+        prod.slug === "herbal-shampoo" ? ASSETS.herbalShampoo : ASSETS.collection,
       );
     }
 
@@ -165,12 +171,12 @@ export function InventoryManager({ onBack }: InventoryManagerProps) {
     }
 
     setImages(existingList);
-    setShort(prod.short);
-    setBenefitsText(prod.benefits.join("\n"));
-    setIngredientsText(prod.ingredients.join("\n"));
-    setDirectionsText(prod.directions.join("\n"));
-    setHowToUseText(prod.howToUse.join("\n"));
-    setShelfLife(prod.shelfLife);
+    setShort(prod.short || "");
+    setBenefitsText((prod.benefits || []).join("\n"));
+    setIngredientsText((prod.ingredients || []).join("\n"));
+    setDirectionsText((prod.directions || []).join("\n"));
+    setHowToUseText((prod.howToUse || []).join("\n"));
+    setShelfLife(prod.shelfLife || "");
     setCategory(prod.category);
     setSku(prod.sku || "");
     setStock(prod.stock !== undefined ? prod.stock : 20);
@@ -233,6 +239,11 @@ export function InventoryManager({ onBack }: InventoryManagerProps) {
       name,
       tagline,
       price: Number(price),
+      compareAtPrice:
+        compareAtPrice && Number(compareAtPrice) > Number(price)
+          ? Number(compareAtPrice)
+          : undefined,
+      saleBadge: saleBadge.trim() || undefined,
       size,
       image: primaryImage,
       altImage: hoverImage,
@@ -428,7 +439,17 @@ export function InventoryManager({ onBack }: InventoryManagerProps) {
                         </span>
                       </td>
                       <td className="py-4 px-4 font-display">
-                        ₹{prod.price.toLocaleString("en-IN")}
+                        <span>₹{prod.price.toLocaleString("en-IN")}</span>
+                        {prod.compareAtPrice && prod.compareAtPrice > prod.price && (
+                          <span className="block text-[11px] text-bone/40 line-through font-sans">
+                            ₹{prod.compareAtPrice.toLocaleString("en-IN")}
+                          </span>
+                        )}
+                        {prod.saleBadge && (
+                          <span className="inline-block mt-1 text-[9px] uppercase tracking-wider px-1.5 py-0.5 bg-emerald/15 border border-emerald/30 text-emerald font-sans">
+                            {prod.saleBadge}
+                          </span>
+                        )}
                       </td>
                       <td className="py-4 px-4 text-right space-x-2">
                         <button
@@ -526,9 +547,9 @@ export function InventoryManager({ onBack }: InventoryManagerProps) {
               </label>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <label className="block">
-                <span className="eyebrow text-bone/45 block mb-1">Price (INR) *</span>
+                <span className="eyebrow text-bone/45 block mb-1">Sale / Selling Price (INR) *</span>
                 <input
                   type="number"
                   required
@@ -536,6 +557,29 @@ export function InventoryManager({ onBack }: InventoryManagerProps) {
                   value={price}
                   onChange={(e) => setPrice(Number(e.target.value))}
                   className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-2 text-bone transition-colors text-sm font-mono"
+                />
+              </label>
+              <label className="block">
+                <span className="eyebrow text-bone/45 block mb-1">MRP / Compare-at (₹)</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={compareAtPrice}
+                  onChange={(e) =>
+                    setCompareAtPrice(e.target.value ? Number(e.target.value) : "")
+                  }
+                  placeholder="Optional"
+                  className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-2 text-bone transition-colors text-sm font-mono"
+                />
+              </label>
+              <label className="block">
+                <span className="eyebrow text-bone/45 block mb-1">Sale Badge</span>
+                <input
+                  type="text"
+                  value={saleBadge}
+                  onChange={(e) => setSaleBadge(e.target.value)}
+                  placeholder="e.g. 20% OFF"
+                  className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-2 text-bone transition-colors text-sm"
                 />
               </label>
               <label className="block">

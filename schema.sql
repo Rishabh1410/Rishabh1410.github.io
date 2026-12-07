@@ -31,6 +31,8 @@ CREATE TABLE public.profiles (
   avatar_url text,
   phone text,
   role text DEFAULT 'customer' NOT null CHECK (role IN ('customer', 'admin')),
+  cart jsonb DEFAULT '[]'::jsonb NOT null,
+  wishlist text[] DEFAULT '{}'::text[] NOT null,
   created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT null,
   updated_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT null,
   deleted_at timestamp with time zone
@@ -91,9 +93,22 @@ CREATE TABLE public.products (
   name text NOT null,
   tagline text,
   price numeric(12, 2) NOT null CHECK (price >= 0),
+  compare_at_price numeric(12, 2),
+  sale_badge text,
   size text,
   short text,
   description text,
+  image text,
+  alt_image text,
+  images text[] DEFAULT '{}'::text[] NOT null,
+  category text DEFAULT 'face',
+  sku text,
+  stock integer DEFAULT 25 NOT null CHECK (stock >= 0),
+  collections text[] DEFAULT '{}'::text[] NOT null,
+  is_featured boolean DEFAULT false NOT null,
+  is_trending boolean DEFAULT false NOT null,
+  ingredients text[] DEFAULT '{}'::text[] NOT null,
+  variants jsonb DEFAULT '[]'::jsonb NOT null,
   shelf_life text,
   category_id uuid REFERENCES public.categories(id) ON DELETE SET null,
   benefits text[] DEFAULT '{}'::text[] NOT null,
@@ -134,6 +149,8 @@ CREATE TABLE public.product_variants (
   name text NOT null,
   sku text NOT null,
   price numeric(12, 2) NOT null CHECK (price >= 0),
+  compare_at_price numeric(12, 2),
+  sale_badge text,
   size text,
   created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT null,
   updated_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT null,
@@ -206,10 +223,22 @@ CREATE TABLE public.orders (
   postal_code text NOT null,
   phone text,
   total_amount numeric(12, 2) NOT null CHECK (total_amount >= 0),
+  subtotal numeric(12, 2),
+  tax_amount numeric(12, 2),
   coupon_id uuid REFERENCES public.coupons(id) ON DELETE SET null,
+  coupon_code text,
   discount_amount numeric(12, 2) DEFAULT 0.00 CHECK (discount_amount >= 0),
   shipping_cost numeric(12, 2) DEFAULT 0.00 CHECK (shipping_cost >= 0),
-  status text DEFAULT 'pending' NOT null CHECK (status IN ('pending', 'processing', 'shipped', 'delivered', 'cancelled')),
+  payment_method text DEFAULT 'cod',
+  payment_status text DEFAULT 'pending',
+  tracking_number text,
+  carrier text,
+  tracking_timeline jsonb DEFAULT '[]'::jsonb NOT null,
+  return_reason text,
+  return_details text,
+  refund_status text DEFAULT 'none',
+  refund_amount numeric(12, 2),
+  status text DEFAULT 'pending' NOT null CHECK (status IN ('pending', 'processing', 'shipped', 'delivered', 'cancelled', 'return_requested', 'returned', 'refunded')),
   created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT null,
   updated_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT null,
   deleted_at timestamp with time zone
@@ -343,6 +372,8 @@ CREATE TABLE public.contact_messages (
   subject text,
   message text NOT null,
   is_read boolean DEFAULT false NOT null,
+  reply_text text,
+  replied_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT null
 );
 
@@ -409,7 +440,10 @@ RETURNS boolean AS $$
 BEGIN
   RETURN EXISTS (
     SELECT 1 FROM public.profiles
-    WHERE id = auth.uid() AND role = 'admin' AND deleted_at IS NULL
+    WHERE id = auth.uid()
+      AND role = 'admin'
+      AND lower(email) = 'root.truly@gmail.com'
+      AND deleted_at IS NULL
   );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
@@ -487,6 +521,9 @@ CREATE POLICY "Users can view their own orders" ON public.orders
 
 CREATE POLICY "Users can create their own orders" ON public.orders
   FOR INSERT WITH CHECK (auth.uid() = user_id OR auth.uid() IS NULL); -- Allow guest orders
+
+CREATE POLICY "Users can update own orders for cancel or return" ON public.orders
+  FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Admins have full access to orders" ON public.orders
   FOR ALL USING (public.is_admin());
@@ -594,12 +631,13 @@ BEGIN
     new.email,
     COALESCE(new.raw_user_meta_data->>'full_name', ''),
     COALESCE(new.raw_user_meta_data->>'avatar_url', ''),
-    'customer'
+    CASE WHEN lower(new.email) = 'root.truly@gmail.com' THEN 'admin' ELSE 'customer' END
   )
   ON CONFLICT (id) DO UPDATE SET
     email = EXCLUDED.email,
     full_name = EXCLUDED.full_name,
-    avatar_url = EXCLUDED.avatar_url;
+    avatar_url = EXCLUDED.avatar_url,
+    role = CASE WHEN lower(EXCLUDED.email) = 'root.truly@gmail.com' THEN 'admin' ELSE 'customer' END;
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;

@@ -5,6 +5,7 @@ import { orderRepository } from "@/repositories/orderRepository";
 import { shopService } from "@/services/shopService";
 import { Order, Product } from "@/types";
 import { showToast } from "@/lib/toast";
+import { STATES } from "@/lib/constants";
 import { OrderInvoiceView, OrderEmailPreview, OrderReturnModal } from "@/components/orders";
 import {
   Truck,
@@ -109,77 +110,7 @@ function Orders() {
     }
   };
 
-  // Interactive Admin-Simulation Logistics Status Updates
-  const triggerSimulatedStatusChange = async (orderId: string, newStatus: Order["status"]) => {
-    const updates: Partial<Order> = { status: newStatus };
-
-    // Set timeline updates based on status
-    const timelineUpdates = [
-      {
-        status: "Ordered",
-        date: new Date().toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        description: "Formulation order placed and confirmed.",
-      },
-    ];
-
-    if (newStatus === "processing" || newStatus === "shipped" || newStatus === "delivered") {
-      timelineUpdates.push({
-        status: "Compounding",
-        date: new Date().toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }),
-        description: "Botanical extracts are being compound and blended in labs.",
-      });
-    }
-
-    if (newStatus === "shipped" || newStatus === "delivered") {
-      timelineUpdates.push({
-        status: "Dispatched",
-        date: new Date().toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }),
-        description: "Handed over to Delhivery Safe Skincare courier division.",
-      });
-    }
-
-    if (newStatus === "delivered") {
-      timelineUpdates.push({
-        status: "Delivered",
-        date: new Date().toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-        }),
-        description: "Package signed and received. Active botanical life cycle is active.",
-      });
-    }
-
-    updates.trackingTimeline = timelineUpdates;
-
-    const updated = await orderRepository.updateOrder(orderId, updates);
-    if (updated) {
-      // Re-load in list
-      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
-      setSelectedOrder(updated);
-      showToast.success(
-        "Logistics simulated",
-        `Status updated to "${newStatus.toUpperCase()}" for evaluation.`,
-      );
-    }
-  };
-
-  // Cancel Order action
+  // Cancel Order action (customer can cancel pending/processing orders)
   const handleCancelOrder = async (orderId: string) => {
     const updates: Partial<Order> = {
       status: "cancelled",
@@ -204,29 +135,6 @@ function Orders() {
         "Order Cancelled",
         "Your formulation reservation has been cancelled. Refund settled.",
       );
-    }
-  };
-
-  // Simulate Refund Approval and Settle refund
-  const triggerSimulateRefundSettle = async (orderId: string) => {
-    const updates: Partial<Order> = {
-      refundStatus: "processed",
-      status: "refunded",
-      trackingTimeline: [
-        ...(selectedOrder?.trackingTimeline || []),
-        {
-          status: "Refund Credited",
-          date: new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" }),
-          description: "Compounding refund value credited to primary payment method.",
-        },
-      ],
-    };
-
-    const updated = await orderRepository.updateOrder(orderId, updates);
-    if (updated) {
-      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
-      setSelectedOrder(updated);
-      showToast.success("Refund processed", "Simulated refund settlement is fully complete.");
     }
   };
 
@@ -255,12 +163,16 @@ function Orders() {
   // --- SUBVIEW: Detailed order dashboard view ---
   if (selectedOrder) {
     const itemRows = getOrderRowItems(selectedOrder);
-    const subtotalValue = itemRows.reduce((sum, row) => sum + row.price * row.qty, 0);
+    const subtotalValue =
+      selectedOrder.subtotal ?? itemRows.reduce((sum, row) => sum + row.price * row.qty, 0);
+    const discountValue = selectedOrder.discountAmount ?? 0;
+    const taxableBase = Math.max(0, subtotalValue - discountValue);
     const gstRate = 0.18;
-    const cgstAmount = Math.round((subtotalValue * gstRate) / 2);
-    const sgstAmount = Math.round((subtotalValue * gstRate) / 2);
-    const totalTax = cgstAmount + sgstAmount;
-    const shippingFee = selectedOrder.totalAmount - subtotalValue - totalTax;
+    const cgstAmount = Math.round((taxableBase * gstRate) / 2);
+    const sgstAmount = Math.round((taxableBase * gstRate) / 2);
+    const totalTax = selectedOrder.taxAmount ?? cgstAmount + sgstAmount;
+    const shippingFee =
+      selectedOrder.shippingCost ?? Math.max(0, selectedOrder.totalAmount - taxableBase - totalTax);
 
     return (
       <div className="bg-charcoal p-6 md:p-10 lg:p-14 space-y-8 animate-fade-in relative">
@@ -485,8 +397,12 @@ function Orders() {
               <p>{selectedOrder.address}</p>
               <p>
                 {selectedOrder.city},{" "}
-                {STATES.find((s) => s.code === selectedOrder.postalCode)?.name || "Maharashtra"} -{" "}
-                {selectedOrder.postalCode}
+                {STATES.find(
+                  (s) => s.code === selectedOrder.state || s.name === selectedOrder.state,
+                )?.name ||
+                  selectedOrder.state ||
+                  "Maharashtra"}{" "}
+                - {selectedOrder.postalCode}
               </p>
               <p className="pt-2 text-bone/45 flex items-center gap-1.5">
                 <Phone className="w-3.5 h-3.5" />

@@ -3,15 +3,18 @@ import { Link } from "@tanstack/react-router";
 import { Reveal } from "@/components/site/Reveal";
 import { ProductCard } from "@/components/site/ProductCard";
 import { shopService } from "@/services/shopService";
+import { useHomepageCopy } from "@/hooks/useCmsData";
 import { Product } from "@/types";
 
 export function Featured() {
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
+  const copy = useHomepageCopy();
 
   useEffect(() => {
     shopService.getProducts().then((all) => {
       const featured = all.filter((p) => p.isFeatured);
-      setFeaturedProducts(featured.length > 0 ? featured.slice(0, 3) : all.slice(0, 3));
+      const rest = all.filter((p) => !p.isFeatured);
+      setFeaturedProducts([...featured, ...rest].slice(0, 4));
     });
   }, []);
 
@@ -21,11 +24,11 @@ export function Featured() {
         <div className="flex items-end justify-between mb-16 gap-6 flex-wrap">
           <div>
             <Reveal>
-              <p className="eyebrow mb-5">The Collection</p>
+              <p className="eyebrow mb-5">{copy.featuredEyebrow}</p>
             </Reveal>
             <Reveal delay={100}>
               <h2 className="font-display text-5xl md:text-6xl text-bone leading-[1.04] max-w-2xl">
-                Three quiet rituals.
+                {copy.featuredTitle}
               </h2>
             </Reveal>
           </div>
@@ -34,11 +37,11 @@ export function Featured() {
               to="/shop"
               className="link-underline text-bone text-[11px] tracking-[0.24em] uppercase"
             >
-              View all →
+              {copy.featuredCta}
             </Link>
           </Reveal>
         </div>
-        <div className="grid md:grid-cols-3 gap-8 lg:gap-10">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-8">
           {featuredProducts.map((p, i) => (
             <Reveal key={p.slug} delay={i * 120}>
               <ProductCard product={p} large />

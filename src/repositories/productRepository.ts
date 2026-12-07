@@ -1,6 +1,102 @@
-import { supabase } from "@/lib/supabase";
-import { products as localProducts, Product } from "@/data/products";
+import { supabase, isConfigured } from "@/lib/supabase";
+import { products as localProducts, Product, normalizeAssetUrl } from "@/data/products";
 import { DatabaseError } from "@/lib/exceptions";
+
+function mapDbProductToProduct(row: Record<string, unknown>): Product {
+  const slug = String(row.slug || "");
+  const fallback = localProducts.find((p) => p.slug === slug);
+  const image = normalizeAssetUrl(String(row.image || fallback?.image || ""));
+  const altImage = normalizeAssetUrl(
+    String(row.alt_image ?? row.altImage ?? fallback?.altImage ?? ""),
+  );
+  const rawImages = Array.isArray(row.images) ? (row.images as string[]) : fallback?.images;
+  const images = (rawImages && rawImages.length > 0 ? rawImages : [image, altImage])
+    .filter(Boolean)
+    .map((img) => normalizeAssetUrl(img));
+
+  return {
+    slug,
+    name: String(row.name || fallback?.name || ""),
+    tagline: String(row.tagline || fallback?.tagline || ""),
+    price: Number(row.price ?? fallback?.price ?? 0),
+    compareAtPrice:
+      row.compare_at_price !== null && row.compare_at_price !== undefined
+        ? Number(row.compare_at_price)
+        : row.compareAtPrice !== undefined
+          ? Number(row.compareAtPrice)
+          : fallback?.compareAtPrice,
+    saleBadge: row.sale_badge
+      ? String(row.sale_badge)
+      : row.saleBadge
+        ? String(row.saleBadge)
+        : fallback?.saleBadge,
+    size: String(row.size || fallback?.size || ""),
+    image,
+    altImage: altImage || undefined,
+    images,
+    short: String(row.short || row.description || fallback?.short || ""),
+    benefits: Array.isArray(row.benefits) ? (row.benefits as string[]) : fallback?.benefits || [],
+    ingredients: Array.isArray(row.ingredients)
+      ? (row.ingredients as string[])
+      : fallback?.ingredients || [],
+    directions: Array.isArray(row.directions)
+      ? (row.directions as string[])
+      : fallback?.directions || [],
+    howToUse: Array.isArray(row.how_to_use)
+      ? (row.how_to_use as string[])
+      : Array.isArray(row.howToUse)
+        ? (row.howToUse as string[])
+        : fallback?.howToUse || [],
+    shelfLife: String(row.shelf_life || row.shelfLife || fallback?.shelfLife || ""),
+    category: String(row.category || fallback?.category || "face"),
+    sku: row.sku ? String(row.sku) : fallback?.sku,
+    stock: row.stock !== undefined && row.stock !== null ? Number(row.stock) : fallback?.stock,
+    collections: Array.isArray(row.collections)
+      ? (row.collections as string[])
+      : fallback?.collections,
+    variants: Array.isArray(row.variants) ? (row.variants as Product["variants"]) : fallback?.variants,
+    isFeatured:
+      row.is_featured !== undefined
+        ? Boolean(row.is_featured)
+        : row.isFeatured !== undefined
+          ? Boolean(row.isFeatured)
+          : fallback?.isFeatured,
+    isTrending:
+      row.is_trending !== undefined
+        ? Boolean(row.is_trending)
+        : row.isTrending !== undefined
+          ? Boolean(row.isTrending)
+          : fallback?.isTrending,
+  };
+}
+
+function mapProductToDbRow(p: Partial<Product>): Record<string, unknown> {
+  const db: Record<string, unknown> = {};
+  if (p.slug !== undefined) db.slug = p.slug;
+  if (p.name !== undefined) db.name = p.name;
+  if (p.tagline !== undefined) db.tagline = p.tagline;
+  if (p.price !== undefined) db.price = p.price;
+  if (p.compareAtPrice !== undefined) db.compare_at_price = p.compareAtPrice ?? null;
+  if (p.saleBadge !== undefined) db.sale_badge = p.saleBadge ?? null;
+  if (p.size !== undefined) db.size = p.size;
+  if (p.short !== undefined) db.short = p.short;
+  if (p.image !== undefined) db.image = p.image;
+  if (p.altImage !== undefined) db.alt_image = p.altImage;
+  if (p.images !== undefined) db.images = p.images;
+  if (p.category !== undefined) db.category = p.category;
+  if (p.sku !== undefined) db.sku = p.sku;
+  if (p.stock !== undefined) db.stock = p.stock;
+  if (p.collections !== undefined) db.collections = p.collections;
+  if (p.variants !== undefined) db.variants = p.variants;
+  if (p.benefits !== undefined) db.benefits = p.benefits;
+  if (p.ingredients !== undefined) db.ingredients = p.ingredients;
+  if (p.directions !== undefined) db.directions = p.directions;
+  if (p.howToUse !== undefined) db.how_to_use = p.howToUse;
+  if (p.shelfLife !== undefined) db.shelf_life = p.shelfLife;
+  if (p.isFeatured !== undefined) db.is_featured = p.isFeatured;
+  if (p.isTrending !== undefined) db.is_trending = p.isTrending;
+  return db;
+}
 
 // Fallback Local Storage Key
 const LOCAL_PRODUCTS_KEY = "root_local_products_v1";
@@ -72,8 +168,14 @@ function getStoredProducts(): Product[] {
     try {
       const parsed = JSON.parse(stored);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        runtimeProductsCache = parsed;
-        return [...parsed];
+        const normalized = parsed.map((p: Product) => ({
+          ...p,
+          image: normalizeAssetUrl(p.image),
+          altImage: normalizeAssetUrl(p.altImage),
+          images: Array.isArray(p.images) ? p.images.map((img) => normalizeAssetUrl(img)) : p.images,
+        }));
+        runtimeProductsCache = normalized;
+        return [...normalized];
       }
     } catch (e) {
       console.error("Failed to parse stored products, falling back", e);
@@ -124,8 +226,9 @@ export const productRepository = {
       }
 
       if (data && data.length > 0) {
-        // Map Supabase data if it exists, otherwise fall back
-        return data as Product[];
+        const mapped = (data as Record<string, unknown>[]).map(mapDbProductToProduct);
+        saveStoredProducts(mapped);
+        return mapped;
       }
 
       return getStoredProducts();
@@ -147,8 +250,8 @@ export const productRepository = {
         throw new DatabaseError(`Failed to fetch product with slug: ${slug}`, error);
       }
 
-      if (data && (data as Product).slug) {
-        return data as Product;
+      if (data && (data as Record<string, unknown>).slug) {
+        return mapDbProductToProduct(data as Record<string, unknown>);
       }
 
       const localList = getStoredProducts();
@@ -188,7 +291,8 @@ export const productRepository = {
     };
 
     try {
-      const { data, error } = await supabase.from("products").insert(newProduct).select().single();
+      const dbPayload = isConfigured ? mapProductToDbRow(newProduct) : newProduct;
+      const { data, error } = await supabase.from("products").insert(dbPayload).select().single();
       if (error) {
         console.warn("[Product Repository] Supabase insert note:", error);
       }
@@ -196,7 +300,7 @@ export const productRepository = {
       const updatedList = [...localList.filter((p) => p.slug !== newProduct.slug), newProduct];
       saveStoredProducts(updatedList);
 
-      return data ? (data as Product) : newProduct;
+      return data ? mapDbProductToProduct(data as Record<string, unknown>) : newProduct;
     } catch (error) {
       console.warn("[Product Repository] Create DB failed, persisting locally:", error);
       const updatedList = [...localList.filter((p) => p.slug !== newProduct.slug), newProduct];
@@ -208,9 +312,10 @@ export const productRepository = {
   // CRUD: Update Product
   async updateProduct(slug: string, updatedFields: Partial<Product>): Promise<Product> {
     try {
+      const dbUpdates = isConfigured ? mapProductToDbRow(updatedFields) : updatedFields;
       const { data, error } = await supabase
         .from("products")
-        .update(updatedFields)
+        .update(dbUpdates)
         .eq("slug", slug)
         .select()
         .single();
@@ -234,7 +339,7 @@ export const productRepository = {
       localList[idx] = mergedProduct;
       saveStoredProducts(localList);
 
-      return data ? (data as Product) : mergedProduct;
+      return data ? mapDbProductToProduct(data as Record<string, unknown>) : mergedProduct;
     } catch (error) {
       console.warn("[Product Repository] Update DB failed, saving changes locally:", error);
       const localList = getStoredProducts();
@@ -251,6 +356,25 @@ export const productRepository = {
       localList[idx] = mergedProduct;
       saveStoredProducts(localList);
       return mergedProduct;
+    }
+  },
+
+  // Safe stock decrement during customer/guest checkout without triggering Admin-only product RLS errors
+  async decrementStock(slug: string, qty: number): Promise<void> {
+    if (!slug || qty <= 0) return;
+    const localList = getStoredProducts();
+    const idx = localList.findIndex((p) => p.slug === slug);
+    if (idx !== -1) {
+      const current = localList[idx].stock ?? 25;
+      localList[idx] = { ...localList[idx], stock: Math.max(0, current - qty) };
+      saveStoredProducts(localList);
+    }
+    if (isConfigured) {
+      try {
+        await supabase.rpc("decrement_product_stock", { p_slug: slug, p_qty: qty });
+      } catch (err) {
+        console.warn("[Product Repository] Stock RPC warning:", err);
+      }
     }
   },
 

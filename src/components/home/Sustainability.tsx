@@ -1,15 +1,10 @@
-import { useState, useEffect } from "react";
 import { Reveal } from "@/components/site/Reveal";
 import { ASSETS } from "@/data/products";
-import { HomepageMedia } from "@/types";
-import { adminService, DEFAULT_HOMEPAGE_MEDIA } from "@/services/adminService";
+import { useHomepageCopy, useHomepageMedia } from "@/hooks/useCmsData";
 
 export function Sustainability() {
-  const [media, setMedia] = useState<HomepageMedia>(DEFAULT_HOMEPAGE_MEDIA);
-
-  useEffect(() => {
-    setMedia(adminService.getHomepageMedia());
-  }, []);
+  const media = useHomepageMedia();
+  const copy = useHomepageCopy();
 
   return (
     <section className="bg-ink py-28 lg:py-40">
@@ -27,25 +22,20 @@ export function Sustainability() {
         </Reveal>
         <div className="lg:col-span-5 lg:col-start-8">
           <Reveal>
-            <p className="eyebrow mb-6">Sustainability</p>
+            <p className="eyebrow mb-6">{copy.sustainabilityEyebrow}</p>
           </Reveal>
           <Reveal delay={100}>
             <h2 className="font-display text-5xl md:text-6xl text-bone leading-[1.04] mb-10">
-              Made with intention.
+              {copy.sustainabilityTitle}
             </h2>
           </Reveal>
           <Reveal delay={200}>
             <ul className="divide-y divide-hairline">
-              {[
-                ["Reusable packaging", "Glass and amber bottles meant to be refilled."],
-                ["Handmade", "Mixed, poured and labelled by hand."],
-                ["Small batch", "Made fresh, every few weeks."],
-                ["Nature first", "Botanicals sourced from farms we know."],
-              ].map(([t, d]) => (
-                <li key={t} className="py-6 flex items-start justify-between gap-8">
+              {copy.sustainabilityItems.map((item, idx) => (
+                <li key={`${item.title}-${idx}`} className="py-6 flex items-start justify-between gap-8">
                   <div>
-                    <p className="font-display text-2xl text-bone">{t}</p>
-                    <p className="text-bone/55 mt-1 text-sm">{d}</p>
+                    <p className="font-display text-2xl text-bone">{item.title}</p>
+                    <p className="text-bone/55 mt-1 text-sm">{item.description}</p>
                   </div>
                   <span className="text-emerald font-display text-3xl">✦</span>
                 </li>

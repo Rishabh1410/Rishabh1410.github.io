@@ -1,19 +1,31 @@
-import logo from "@/assets/root-logo.png.asset.json";
-import glowDrops from "@/assets/glow-drops.jpg.asset.json";
-import glowFacePack from "@/assets/glow-face-pack.jpg.asset.json";
-import herbalShampoo from "@/assets/herbal-shampoo.jpg.asset.json";
-import rootCollection from "@/assets/root-collection.jpg.asset.json";
 import type { Product } from "@/types";
 
 export type { Product };
 
 export const ASSETS = {
-  logo: logo.url,
-  glowDrops: glowDrops.url,
-  glowFacePack: glowFacePack.url,
-  herbalShampoo: herbalShampoo.url,
-  collection: rootCollection.url,
+  logo: "/assets/root-logo.png",
+  logoDark: "/assets/root-logo-dark.png",
+  glowDrops: "/assets/glow-drops.jpg",
+  glowFacePack: "/assets/glow-face-pack.jpg",
+  herbalShampoo: "/assets/herbal-shampoo.jpg",
+  herbalHairOil: "/assets/herbal-hair-oil.jpg",
+  collection: "/assets/root-collection.jpg",
 };
+
+/** Maps legacy Lovable proxy or deprecated asset URLs to current static assets in /public/assets. */
+export function normalizeAssetUrl(url?: string): string {
+  if (!url) return "";
+  if (url === "/assets/root-logo.jpg") return ASSETS.logo;
+  if (url.includes("/__l5e/assets-v1/")) {
+    if (url.includes("root-logo")) return ASSETS.logo;
+    if (url.includes("glow-drops")) return ASSETS.glowDrops;
+    if (url.includes("glow-face-pack")) return ASSETS.glowFacePack;
+    if (url.includes("herbal-shampoo")) return ASSETS.herbalShampoo;
+    if (url.includes("herbal-hair-oil")) return ASSETS.herbalHairOil;
+    if (url.includes("root-collection")) return ASSETS.collection;
+  }
+  return url;
+}
 
 export const products: Product[] = [
   {
@@ -23,7 +35,6 @@ export const products: Product[] = [
     price: 1450,
     size: "15 ml",
     image: ASSETS.glowDrops,
-    altImage: ASSETS.collection,
     short:
       "A weightless oil-serum of cold-pressed botanicals — restores luminosity and quiet hydration.",
     benefits: [
@@ -59,7 +70,6 @@ export const products: Product[] = [
     price: 1250,
     size: "60 g",
     image: ASSETS.glowFacePack,
-    altImage: ASSETS.collection,
     short:
       "Stone-ground multani mitti, sandalwood and rose — a slow, weekly ritual that returns clarity to skin.",
     benefits: [
@@ -85,7 +95,6 @@ export const products: Product[] = [
     price: 950,
     size: "200 ml",
     image: ASSETS.herbalShampoo,
-    altImage: ASSETS.collection,
     short:
       "A gentle herbal wash — no sulphates, no silicones. Strengthens the root, returns shine to length.",
     benefits: [
@@ -103,6 +112,37 @@ export const products: Product[] = [
     ],
     shelfLife: "12 months unopened. 6 months from opening.",
     category: "hair",
+  },
+  {
+    slug: "herbal-hair-oil",
+    name: "Herbal Hair Oil",
+    tagline: "For healthy, shiny, strong hair",
+    price: 1150,
+    size: "100 ml",
+    image: ASSETS.herbalHairOil,
+    short:
+      "Slow-infused botanical hair oil of bhringraj, amla and cold-pressed sesame — nourishes the scalp and strengthens from root to tip.",
+    benefits: [
+      "Deeply nourishes scalp and follicles",
+      "Reduces dryness and breakage",
+      "Returns natural lustre without heaviness",
+      "100% mineral-oil and silicone free",
+    ],
+    ingredients: ["Bhringraj", "Amla", "Brahmi", "Cold-pressed coconut oil", "Sesame oil"],
+    directions: [
+      "Warm a few drops between palms.",
+      "Massage gently into scalp for 5 minutes.",
+      "Leave overnight or rinse after 1 hour.",
+    ],
+    howToUse: [
+      "Oil twice a week before washing.",
+      "Follow with Root Herbal Shampoo.",
+      "Store tightly capped away from heat.",
+    ],
+    shelfLife: "12 months unopened. 6 months from opening.",
+    category: "hair",
+    stock: 25,
+    isFeatured: true,
   },
 ];
 

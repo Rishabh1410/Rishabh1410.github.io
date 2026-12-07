@@ -128,7 +128,7 @@ describe("Truly Natural Security Engine — Unit Tests", () => {
       // Build a base64 encoded mock payload
       const mockPayload = {
         sub: "usr-admin-test",
-        email: "admin@trulyroot.com",
+        email: "root.truly@gmail.com",
         role: "admin",
         aud: "authenticated",
         exp: Math.floor(Date.now() / 1000) + 3600, // Valid 1 hour
@@ -142,7 +142,7 @@ describe("Truly Natural Security Engine — Unit Tests", () => {
       const decoded = validateAndDecodeJwt(mockToken);
       expect(decoded.isValid).toBe(true);
       expect(decoded.id).toBe("usr-admin-test");
-      expect(decoded.email).toBe("admin@trulyroot.com");
+      expect(decoded.email).toBe("root.truly@gmail.com");
       expect(decoded.role).toBe("admin");
     });
 

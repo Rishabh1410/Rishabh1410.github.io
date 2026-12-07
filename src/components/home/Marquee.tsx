@@ -1,12 +1,8 @@
+import { useHomepageCopy } from "@/hooks/useCmsData";
+
 export function Marquee() {
-  const items = [
-    "Handcrafted",
-    "Small Batch",
-    "Cruelty Free",
-    "Cold Pressed",
-    "Chemical Free",
-    "Made in India",
-  ];
+  const copy = useHomepageCopy();
+  const items = copy.marqueeItems;
   const all = [...items, ...items, ...items];
   return (
     <section className="bg-ink border-y border-hairline py-8 overflow-hidden">

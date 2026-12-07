@@ -1,6 +1,6 @@
 /**
  * Centralized Application Constants
- * Single source of truth for geography, taxes, shipping, company metadata, and storage keys.
+ * Non-secret configuration defaults and env-configurable metadata.
  */
 
 export interface IndianState {
@@ -33,18 +33,30 @@ export const SHIPPING_RATES = {
   EXPRESS: 250,
 } as const;
 
+export const ADMIN_EMAIL = "root.truly@gmail.com" as const;
+
+const env = (key: string, fallback = ""): string => {
+  const viteVal =
+    typeof import.meta !== "undefined"
+      ? (import.meta.env as Record<string, string | undefined> | undefined)?.[key]
+      : undefined;
+  const nodeVal = typeof process !== "undefined" ? process.env?.[key] : undefined;
+  return (viteVal || nodeVal || fallback).trim();
+};
+
 export const COMPANY_DETAILS = {
-  brandName: "Root",
-  legalName: "Sincere Skincare Division Inc.",
+  brandName: env("VITE_BRAND_NAME", "Root"),
+  legalName: env("VITE_COMPANY_LEGAL_NAME", "Root — Truly Natural"),
   tagline: "Pure. Gentle. Honest. Truly Natural.",
-  gstin: "27AACCR8102M1Z0",
-  facilityName: "Root Botanical Reserves",
-  facilityAddress: "Plot 89, MIDC Botanical Reserve Zone",
-  facilityCity: "Alibag, Maharashtra - 402201",
-  supportEmail: "care@trulyroot.com",
-  supportPhone: "+91 98765 43210",
-  instagramHandle: "@trulyroot",
-  instagramUrl: "https://instagram.com/trulyroot",
+  gstin: env("VITE_COMPANY_GSTIN", ""),
+  facilityName: env("VITE_FACILITY_NAME", "Root Botanical Studio"),
+  facilityAddress: env("VITE_FACILITY_ADDRESS", "Small-Batch Botanical Formulation"),
+  facilityCity: env("VITE_FACILITY_CITY", "India"),
+  supportEmail: env("VITE_SUPPORT_EMAIL", ADMIN_EMAIL),
+  supportPhone: env("VITE_SUPPORT_PHONE", ""),
+  instagramHandle: env("VITE_INSTAGRAM_HANDLE", "@trulyroot"),
+  instagramUrl: env("VITE_INSTAGRAM_URL", "https://instagram.com"),
+  defaultCarrier: env("VITE_DEFAULT_CARRIER", "Standard Courier"),
   origin: "Handcrafted in small batches · India",
 } as const;
 

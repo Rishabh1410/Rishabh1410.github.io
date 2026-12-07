@@ -5,7 +5,8 @@ import { useCart, useWishlist } from "@/store/shop";
 import { LinkButton } from "@/components/site/Button";
 import { Reveal } from "@/components/site/Reveal";
 import { useAuth } from "@/hooks/useAuth";
-import { Product } from "@/types";
+import { adminService } from "@/services/adminService";
+import { Coupon, Product } from "@/types";
 import { showToast } from "@/lib/toast";
 import { STATES } from "@/lib/constants";
 import {
@@ -30,44 +31,12 @@ export const Route = createFileRoute("/cart")({
   component: CartPage,
 });
 
-interface Coupon {
-  code: string;
-  type: "percent" | "fixed" | "bogo" | "freeship";
-  value: number;
-  description: string;
-}
-
-const COUPONS: Record<string, Coupon> = {
-  ROOT10: { code: "ROOT10", type: "percent", value: 10, description: "10% off your entire order" },
-  PURE15: { code: "PURE15", type: "percent", value: 15, description: "15% off pure formulations" },
-  GLOW25: {
-    code: "GLOW25",
-    type: "percent",
-    value: 25,
-    description: "Special 25% off festive glow rituals",
-  },
-  SAVINGS200: {
-    code: "SAVINGS200",
-    type: "fixed",
-    value: 200,
-    description: "Flat ₹200 off your order",
-  },
-  FREESHIP: {
-    code: "FREESHIP",
-    type: "freeship",
-    value: 0,
-    description: "Free standard shipping on any value",
-  },
-  BOGO: {
-    code: "BOGO",
-    type: "bogo",
-    value: 0,
-    description: "Buy 1 Get 1 Free (cheaper item is complementary)",
-  },
-};
-
 function CartPage() {
   const items = useCart((s) => s.items);
+  const couponCode = useCart((s) => s.couponCode);
+  const setCouponCode = useCart((s) => s.setCouponCode);
+  const shippingMethod = useCart((s) => s.shippingMethod);
+  const setShippingMethod = useCart((s) => s.setShippingMethod);
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.remove);
   const wishlistToggle = useWishlist((s) => s.toggle);
@@ -75,16 +44,16 @@ function CartPage() {
   const { user } = useAuth();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [availableCoupons, setAvailableCoupons] = useState<Coupon[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Coupon, State & Shipping estimate states
   const [couponInput, setCouponInput] = useState("");
-  const [activeCoupon, setActiveCoupon] = useState<Coupon | null>(null);
   const [selectedState, setSelectedState] = useState("MH");
-  const [shippingMethod, setShippingMethod] = useState<"standard" | "express">("standard");
   const [isCalculating, setIsCalculating] = useState(false);
 
   useEffect(() => {
+    setAvailableCoupons(adminService.getCoupons().filter((c) => c.isActive));
     shopService.getProducts().then((data) => {
       setProducts(data);
       setLoading(false);
@@ -105,42 +74,29 @@ function CartPage() {
     return rows.reduce((sum, r) => sum + r.product.price * r.qty, 0);
   }, [rows]);
 
+  const activeCoupon = useMemo(() => {
+    if (!couponCode || subtotal === 0) return null;
+    const res = adminService.validateCoupon(couponCode, subtotal);
+    return res.valid && res.coupon ? res.coupon : null;
+  }, [couponCode, subtotal]);
+
   const discountAmount = useMemo(() => {
     if (!activeCoupon || subtotal === 0) return 0;
 
-    if (activeCoupon.type === "percent") {
+    if (activeCoupon.type === "percentage") {
       return Math.round(subtotal * (activeCoupon.value / 100));
     }
-    if (activeCoupon.type === "fixed") {
+    if (activeCoupon.type === "flat") {
       return Math.min(activeCoupon.value, subtotal);
     }
-    if (activeCoupon.type === "freeship") {
-      return 0; // Handled in shipping calculations
-    }
-    if (activeCoupon.type === "bogo") {
-      // Collect all individual item prices
-      const flatPrices: number[] = [];
-      rows.forEach((r) => {
-        for (let i = 0; i < r.qty; i++) {
-          flatPrices.push(r.product.price);
-        }
-      });
-      // Sort prices ascending
-      flatPrices.sort((a, b) => a - b);
-      // Buy 1 Get 1 means for every 2 items, the cheapest 1 is free.
-      const freeCount = Math.floor(flatPrices.length / 2);
-      const freeDiscount = flatPrices.slice(0, freeCount).reduce((sum, p) => sum + p, 0);
-      return freeDiscount;
-    }
     return 0;
-  }, [activeCoupon, subtotal, rows]);
+  }, [activeCoupon, subtotal]);
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
 
   // Dynamic Free Shipping threshold: ₹1,500
   const freeShippingThreshold = 1500;
-  const isFreeShippingMet =
-    discountedSubtotal >= freeShippingThreshold || activeCoupon?.type === "freeship";
+  const isFreeShippingMet = discountedSubtotal >= freeShippingThreshold;
   const amountToFreeShipping = Math.max(0, freeShippingThreshold - discountedSubtotal);
 
   const shippingCost = useMemo(() => {
@@ -149,10 +105,11 @@ function CartPage() {
     return isFreeShippingMet ? 0 : 99;
   }, [subtotal, shippingMethod, isFreeShippingMet]);
 
-  // Tax Rate (18% GST on premium skincare in India)
-  const gstRate = 0.18;
+  // Tax Rate (18% GST split equally into 9% CGST + 9% SGST, matching Checkout)
   const calculatedTax = useMemo(() => {
-    return Math.round(discountedSubtotal * gstRate);
+    const cgst = Math.round((discountedSubtotal * 0.18) / 2);
+    const sgst = Math.round((discountedSubtotal * 0.18) / 2);
+    return cgst + sgst;
   }, [discountedSubtotal]);
 
   const finalTotal = discountedSubtotal + shippingCost + calculatedTax;
@@ -178,7 +135,7 @@ function CartPage() {
     );
   };
 
-  // Coupon handling
+  // Coupon handling (unified with Admin Coupon Manager)
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
     const codeClean = couponInput.trim().toUpperCase();
@@ -186,18 +143,26 @@ function CartPage() {
 
     setIsCalculating(true);
     setTimeout(() => {
-      if (codeClean in COUPONS) {
-        setActiveCoupon(COUPONS[codeClean]);
-        showToast.success("Coupon applied", `Discount applied: ${COUPONS[codeClean].description}`);
+      const validation = adminService.validateCoupon(codeClean, subtotal);
+      if (validation.valid && validation.coupon) {
+        setCouponCode(validation.coupon.code);
+        const label =
+          validation.coupon.type === "percentage"
+            ? `${validation.coupon.value}% off your order`
+            : `₹${validation.coupon.value} off your order`;
+        showToast.success("Coupon applied", `${validation.coupon.code}: ${label}`);
       } else {
-        showToast.error("Invalid coupon code", "The code you entered is invalid or expired.");
+        showToast.error(
+          "Invalid coupon code",
+          validation.error || "The code you entered is invalid or expired.",
+        );
       }
       setIsCalculating(false);
-    }, 600);
+    }, 300);
   };
 
   const handleRemoveCoupon = () => {
-    setActiveCoupon(null);
+    setCouponCode(null);
     setCouponInput("");
     showToast.info("Coupon removed", "Prices have reverted to original values.");
   };
@@ -564,23 +529,30 @@ function CartPage() {
                 )}
 
                 {/* Available Coupons Hint Box */}
-                {!activeCoupon && (
+                {!activeCoupon && availableCoupons.length > 0 && (
                   <div className="mt-4 bg-ink/30 border border-hairline p-3 text-[10px] space-y-1.5 text-bone/60">
                     <p className="font-semibold text-bone/80 flex items-center gap-1">
                       <Percent className="w-3 h-3 text-emerald" />
                       Available Ritual Discounts:
                     </p>
                     <ul className="space-y-1 divide-y divide-hairline/30">
-                      <li className="pt-1 flex justify-between">
-                        <strong>PURE15</strong> <span>15% Off (Any Order)</span>
-                      </li>
-                      <li className="pt-1 flex justify-between">
-                        <strong>BOGO</strong>{" "}
-                        <span>Buy 1 Get 1 Free (Lowest item complimentary)</span>
-                      </li>
-                      <li className="pt-1 flex justify-between">
-                        <strong>SAVINGS200</strong> <span>₹200 Off (Flat discount)</span>
-                      </li>
+                      {availableCoupons.slice(0, 4).map((c) => (
+                        <li key={c.code} className="pt-1 flex justify-between">
+                          <button
+                            type="button"
+                            onClick={() => setCouponInput(c.code)}
+                            className="font-bold text-bone hover:text-emerald transition-colors"
+                          >
+                            {c.code}
+                          </button>
+                          <span>
+                            {c.type === "percentage"
+                              ? `${c.value}% Off`
+                              : `₹${c.value} Off`}
+                            {c.minOrderAmount ? ` (Min ₹${c.minOrderAmount})` : ""}
+                          </span>
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 )}

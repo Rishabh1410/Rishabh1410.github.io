@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DashboardSummary } from "./sections/DashboardSummary";
+import { OrdersManager } from "./sections/OrdersManager";
 import { AnalyticsSuite } from "./sections/AnalyticsSuite";
 import { CouponManager } from "./sections/CouponManager";
 import { InventoryManager } from "./InventoryManager";
@@ -13,7 +14,7 @@ import {
   Tag,
   Settings,
   ShoppingBag,
-  Mail,
+  Package,
   MessageSquare,
   Users,
   Grid,
@@ -29,6 +30,7 @@ interface AdminDashboardProps {
 
 type AdminTab =
   | "dashboard"
+  | "orders"
   | "analytics"
   | "coupons"
   | "inventory"
@@ -43,6 +45,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
 
   const tabItems = [
     { id: "dashboard", label: "Dashboard", icon: Grid },
+    { id: "orders", label: "Orders", icon: Package },
     { id: "analytics", label: "Analytics Pipeline", icon: BarChart },
     { id: "coupons", label: "Coupons", icon: Tag },
     { id: "inventory", label: "Inventory Catalog", icon: ShoppingBag },
@@ -110,6 +113,7 @@ export function AdminDashboard({ onBack }: AdminDashboardProps) {
         {activeTab === "dashboard" && (
           <DashboardSummary onNavigate={(tab) => setActiveTab(tab as AdminTab)} />
         )}
+        {activeTab === "orders" && <OrdersManager />}
         {activeTab === "analytics" && <AnalyticsSuite />}
         {activeTab === "coupons" && <CouponManager />}
         {activeTab === "inventory" && <InventoryManager onBack={() => setActiveTab("dashboard")} />}

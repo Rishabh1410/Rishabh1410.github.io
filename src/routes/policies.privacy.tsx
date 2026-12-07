@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PolicyLayout, H2, P } from "@/components/site/PolicyLayout";
+import { useContactSettings } from "@/hooks/useContactSettings";
 
 export const Route = createFileRoute("/policies/privacy")({
   head: () => ({
@@ -8,7 +9,12 @@ export const Route = createFileRoute("/policies/privacy")({
       { name: "description", content: "How Root collects, uses and protects your information." },
     ],
   }),
-  component: () => (
+  component: PrivacyPolicyPage,
+});
+
+function PrivacyPolicyPage() {
+  const settings = useContactSettings();
+  return (
     <PolicyLayout title="Privacy Policy" updated="June 2026">
       <P>
         This page is maintained by Root — Truly Natural to answer common questions about how we
@@ -31,9 +37,9 @@ export const Route = createFileRoute("/policies/privacy")({
       </P>
       <H2>Your rights</H2>
       <P>
-        Write to hello@trulyroot.com to request a copy of the information we hold about you, or to
-        ask us to delete it.
+        Write to {settings.email} to request a copy of the information we hold about you, or to ask
+        us to delete it.
       </P>
     </PolicyLayout>
-  ),
-});
+  );
+}

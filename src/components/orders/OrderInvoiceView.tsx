@@ -1,5 +1,7 @@
 import { Order } from "@/types";
 import { COMPANY_DETAILS, TAX_RATES } from "@/lib/constants";
+import { ASSETS } from "@/data/products";
+import { useContactSettings } from "@/hooks/useContactSettings";
 import { Printer } from "lucide-react";
 
 export interface InvoiceItem {
@@ -17,6 +19,8 @@ interface OrderInvoiceViewProps {
 }
 
 export function OrderInvoiceView({ order, items }: OrderInvoiceViewProps) {
+  const settings = useContactSettings();
+  const brandLabel = (settings.brandName || COMPANY_DETAILS.brandName).toUpperCase();
   const displayItems: InvoiceItem[] =
     items && items.length > 0
       ? items
@@ -29,11 +33,21 @@ export function OrderInvoiceView({ order, items }: OrderInvoiceViewProps) {
           qty: i.qty,
         }));
 
-  const subtotal = displayItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const cgstAmount = Math.round((subtotal * TAX_RATES.GST) / 2);
-  const sgstAmount = Math.round((subtotal * TAX_RATES.GST) / 2);
-  const totalTax = cgstAmount + sgstAmount;
-  const shippingAmount = Math.max(0, order.totalAmount - (subtotal + totalTax));
+  const subtotal =
+    order.subtotal ?? displayItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const discountAmount = order.discountAmount ?? 0;
+  const taxableBase = Math.max(0, subtotal - discountAmount);
+  const cgstAmount = Math.round((taxableBase * TAX_RATES.GST) / 2);
+  const sgstAmount = Math.round((taxableBase * TAX_RATES.GST) / 2);
+  const totalTax = order.taxAmount ?? cgstAmount + sgstAmount;
+  const shippingAmount =
+    order.shippingCost ?? Math.max(0, order.totalAmount - (taxableBase + totalTax));
+  const paymentLabel =
+    order.paymentMethod === "upi"
+      ? "UPI (DIGITAL)"
+      : order.paymentMethod === "card"
+        ? "PREPAID (CARD)"
+        : "CASH ON DELIVERY (COD)";
 
   return (
     <div
@@ -44,11 +58,16 @@ export function OrderInvoiceView({ order, items }: OrderInvoiceViewProps) {
       {/* Header */}
       <div className="flex justify-between items-start border-b border-neutral-200 pb-8">
         <div>
-          <h2 className="font-semibold text-2xl tracking-wide uppercase font-mono text-emerald">
-            {COMPANY_DETAILS.brandName.toUpperCase()}.
+          <img src={ASSETS.logoDark} alt={brandLabel} className="h-14 w-auto mb-2 object-contain" />
+          <h2 className="font-semibold text-xl tracking-wide uppercase font-mono text-emerald">
+            {brandLabel}.
           </h2>
           <p className="text-xs text-neutral-500 mt-1">{COMPANY_DETAILS.legalName}</p>
-          <p className="text-[10px] text-neutral-400">GSTIN: {COMPANY_DETAILS.gstin}</p>
+          {(settings.gstin || COMPANY_DETAILS.gstin) && (
+            <p className="text-[10px] text-neutral-400">
+              GSTIN: {settings.gstin || COMPANY_DETAILS.gstin}
+            </p>
+          )}
         </div>
         <div className="text-right">
           <p className="text-sm font-mono uppercase tracking-wider font-semibold text-neutral-800">
@@ -60,7 +79,7 @@ export function OrderInvoiceView({ order, items }: OrderInvoiceViewProps) {
           <p className="text-xs text-neutral-500">
             Date: {new Date(order.createdAt).toLocaleDateString("en-IN")}
           </p>
-          <p className="text-xs text-neutral-500">Payment: PREPAID (Secure SSL)</p>
+          <p className="text-xs text-neutral-500">Payment: {paymentLabel}</p>
         </div>
       </div>
 

@@ -1,17 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Reveal } from "@/components/site/Reveal";
 import { ASSETS } from "@/data/products";
 import { FeaturedVideo } from "@/types";
-import { adminService } from "@/services/adminService";
+import { useFeaturedVideos } from "@/hooks/useCmsData";
+import { SmartVideoPlayer } from "@/components/site/SmartVideoPlayer";
 import { Play } from "lucide-react";
 
 export function FeaturedVideosList() {
-  const [videos, setVideos] = useState<FeaturedVideo[]>([]);
+  const videos = useFeaturedVideos();
   const [activeVideo, setActiveVideo] = useState<FeaturedVideo | null>(null);
-
-  useEffect(() => {
-    setVideos(adminService.getFeaturedVideos().filter((v) => v.isPublished));
-  }, []);
 
   if (videos.length === 0) return null;
 
@@ -56,7 +53,7 @@ export function FeaturedVideosList() {
           ))}
         </div>
 
-        {/* Immersive Video Player Modal */}
+        {/* Immersive Video Player Modal (MP4, WebM, YouTube, Vimeo, Cloudflare/Bunny Stream) */}
         {activeVideo && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4 md:p-8 backdrop-blur-sm"
@@ -66,13 +63,21 @@ export function FeaturedVideosList() {
               className="relative w-full max-w-4xl bg-charcoal aspect-[16/9]"
               onClick={(e) => e.stopPropagation()}
             >
-              <video
+              <SmartVideoPlayer
                 src={activeVideo.videoUrl}
+                poster={activeVideo.posterUrl || ASSETS.collection}
+                title={activeVideo.title}
+                autoplay
+                muted={false}
+                loop={false}
                 controls
-                autoPlay
-                className="w-full h-full object-cover"
+                fallbackText={
+                  activeVideo.description ||
+                  "Configure a video URL (YouTube, Vimeo, Stream, or MP4) in Admin → Homepage Content."
+                }
               />
               <button
+                type="button"
                 onClick={() => setActiveVideo(null)}
                 className="absolute -top-10 right-0 text-bone text-xs uppercase tracking-widest hover:text-emerald font-bold"
               >

@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useWishlist } from "@/store/shop";
-import { supabase } from "@/lib/supabase";
+import { supabase, isConfigured } from "@/lib/supabase";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let wishlistColumnSupported = true;
 
 export function useWishlistSync() {
   const { user } = useAuth();
@@ -55,17 +58,14 @@ export function useWishlistSync() {
           }
         }
 
-        // Merge guest wishlist items into user's logged-in wishlist (deduplicated)
-        const merged = Array.from(new Set([...userItems, ...guestItems]));
-
-        // Set store's current active items to merged
-        setItems(merged);
-
-        // Save back to user's persistent wishlist
-        localStorage.setItem(userWishlistKey, JSON.stringify(merged));
-
-        // Try to sync with Supabase profiles under "wishlist" if possible
-        syncWithSupabase(currentUser, merged);
+        // Hydrate wishlist from Supabase profiles.wishlist cleanly across devices
+        fetchSupabaseWishlist(currentUser).then((remoteWishlist) => {
+          const base = remoteWishlist && remoteWishlist.length > 0 ? remoteWishlist : userItems;
+          const merged = Array.from(new Set([...base, ...guestItems])).filter(Boolean);
+          setItems(merged);
+          localStorage.setItem(userWishlistKey, JSON.stringify(merged));
+          syncWithSupabase(currentUser, merged);
+        });
 
         // Clear guest wishlist state from localStorage so next logout is clean
         localStorage.setItem("root-wishlist-guest", "[]");
@@ -103,16 +103,38 @@ export function useWishlistSync() {
   }, [user, items, setItems]);
 }
 
-async function syncWithSupabase(userId: string, items: string[]) {
+async function fetchSupabaseWishlist(userId: string): Promise<string[] | null> {
+  if (!isConfigured || !wishlistColumnSupported || !UUID_RE.test(userId)) return null;
   try {
-    // Safe update on profiles table if the profiles table has a wishlist column.
-    // Wrap in try-catch so it works even if the Supabase column doesn't exist yet.
-    await supabase
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("wishlist")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error) {
+      if (error.message?.includes("wishlist")) wishlistColumnSupported = false;
+      return null;
+    }
+    const raw = (data as Record<string, unknown> | null)?.wishlist;
+    if (!Array.isArray(raw)) return null;
+    return raw.filter((slug): slug is string => typeof slug === "string" && slug.length > 0);
+  } catch {
+    return null;
+  }
+}
+
+async function syncWithSupabase(userId: string, items: string[]) {
+  if (!isConfigured || !wishlistColumnSupported || !UUID_RE.test(userId)) return;
+  try {
+    const { error } = await supabase
       .from("profiles")
       .update({
         wishlist: items,
       } as unknown as Record<string, unknown>)
       .eq("id", userId);
+    if (error && error.message?.includes("wishlist")) {
+      wishlistColumnSupported = false;
+    }
   } catch (err) {
     console.warn("[Wishlist Sync] Supabase profiles.wishlist sync not available:", err);
   }

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { Coupon } from "@/types";
+import { Coupon, SaleConfig } from "@/types";
 import { adminService } from "@/services/adminService";
-import { Tag, Plus, Trash2, Edit3, CheckCircle, XCircle, Percent, ShieldCheck } from "lucide-react";
+import { Tag, Plus, Trash2, Edit3, CheckCircle, XCircle, Megaphone } from "lucide-react";
 import { showToast } from "@/lib/toast";
 import { useAuth } from "@/hooks/useAuth";
 import { SecurityLogger } from "@/lib/security";
@@ -10,6 +10,9 @@ export function CouponManager() {
   const { user } = useAuth();
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Storewide Sale Banner state
+  const [saleConfig, setSaleConfig] = useState<SaleConfig>(() => adminService.getSaleConfig());
 
   // Form View State
   const [isEditing, setIsEditing] = useState(false);
@@ -21,15 +24,28 @@ export function CouponManager() {
   const [formMinOrder, setFormMinOrder] = useState<number | "">("");
   const [formExpires, setFormExpires] = useState("");
 
-  const loadCoupons = () => {
+  const loadCoupons = async () => {
     setLoading(true);
-    setCoupons(adminService.getCoupons());
+    const list = await adminService.fetchCoupons();
+    setCoupons(list);
+    setSaleConfig(adminService.getSaleConfig());
     setLoading(false);
   };
 
   useEffect(() => {
     loadCoupons();
   }, []);
+
+  const handleSaveSaleBanner = (e: React.FormEvent) => {
+    e.preventDefault();
+    adminService.saveSaleConfig(saleConfig);
+    showToast.success(
+      "Sale Banner Updated",
+      saleConfig.enabled
+        ? "Storewide sale banner is now live across the storefront."
+        : "Storewide sale banner has been hidden.",
+    );
+  };
 
   const handleOpenCreate = () => {
     setFormCode("");
@@ -395,6 +411,67 @@ export function CouponManager() {
           </div>
         </div>
       )}
+
+      {/* Storewide Sale Announcement Banner Controls */}
+      <form
+        onSubmit={handleSaveSaleBanner}
+        className="border border-hairline bg-charcoal/30 p-6 md:p-8 space-y-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-hairline pb-4">
+          <div>
+            <h4 className="font-display text-lg text-bone flex items-center gap-2">
+              <Megaphone className="w-4 h-4 text-emerald" />
+              Storewide Sale Announcement Banner
+            </h4>
+            <p className="text-[10px] text-bone/45 tracking-wider uppercase font-mono mt-1">
+              Show or hide a top sale banner across the entire storefront
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={saleConfig.enabled}
+              onChange={(e) => setSaleConfig({ ...saleConfig, enabled: e.target.checked })}
+              className="h-4 w-4 accent-emerald"
+            />
+            <span className="text-[10px] uppercase tracking-widest font-bold text-bone">
+              {saleConfig.enabled ? "Sale Banner Live" : "Banner Hidden"}
+            </span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <label className="block md:col-span-2">
+            <span className="eyebrow text-bone/55 block mb-1.5">Announcement Message</span>
+            <input
+              type="text"
+              value={saleConfig.bannerText}
+              onChange={(e) => setSaleConfig({ ...saleConfig, bannerText: e.target.value })}
+              placeholder="SEASONAL BOTANICAL EDIT · USE CODE ROOT20 FOR 20% OFF"
+              className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-2 text-xs text-bone"
+            />
+          </label>
+          <label className="block">
+            <span className="eyebrow text-bone/55 block mb-1.5">CTA Button Label</span>
+            <input
+              type="text"
+              value={saleConfig.ctaText || ""}
+              onChange={(e) => setSaleConfig({ ...saleConfig, ctaText: e.target.value })}
+              placeholder="Shop Sale"
+              className="w-full bg-transparent border-b border-hairline focus:border-emerald outline-none py-2 text-xs text-bone"
+            />
+          </label>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            className="px-5 py-2.5 bg-emerald hover:bg-forest text-bone text-[10px] tracking-widest uppercase font-bold transition-colors"
+          >
+            Save Sale Banner
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

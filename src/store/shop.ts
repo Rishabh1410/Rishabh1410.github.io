@@ -5,9 +5,13 @@ type CartItem = { slug: string; qty: number };
 
 type CartState = {
   items: CartItem[];
+  couponCode: string | null;
+  shippingMethod: "standard" | "express";
   add: (slug: string, qty?: number) => void;
   remove: (slug: string) => void;
   setQty: (slug: string, qty: number) => void;
+  setCouponCode: (code: string | null) => void;
+  setShippingMethod: (method: "standard" | "express") => void;
   clear: () => void;
   setItems: (items: CartItem[]) => void;
 };
@@ -16,6 +20,8 @@ export const useCart = create<CartState>()(
   persist(
     (set) => ({
       items: [],
+      couponCode: null,
+      shippingMethod: "standard",
       add: (slug, qty = 1) =>
         set((s) => {
           const existing = s.items.find((i) => i.slug === slug);
@@ -30,7 +36,9 @@ export const useCart = create<CartState>()(
         set((s) => ({
           items: s.items.map((i) => (i.slug === slug ? { ...i, qty } : i)).filter((i) => i.qty > 0),
         })),
-      clear: () => set({ items: [] }),
+      setCouponCode: (couponCode) => set({ couponCode }),
+      setShippingMethod: (shippingMethod) => set({ shippingMethod }),
+      clear: () => set({ items: [], couponCode: null }),
       setItems: (items) => set({ items }),
     }),
     { name: "root-cart" },

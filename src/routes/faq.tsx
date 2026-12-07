@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Reveal } from "@/components/site/Reveal";
 import { Breadcrumbs } from "@/components/site/Breadcrumbs";
 import { FAQPageSchema } from "@/components/site/StructuredData";
+import { useContactSettings } from "@/hooks/useContactSettings";
 
 export const Route = createFileRoute("/faq")({
   head: () => ({
@@ -30,55 +31,59 @@ export const Route = createFileRoute("/faq")({
   component: FAQ,
 });
 
-const sections = [
-  {
-    h: "Products",
-    items: [
-      [
-        "What makes Root different?",
-        "We make small batches by hand using cold-pressed and traditionally sourced ingredients. Nothing synthetic. Nothing rushed.",
+function getSections(contactEmail: string) {
+  return [
+    {
+      h: "Products",
+      items: [
+        [
+          "What makes Root different?",
+          "We make small batches by hand using cold-pressed and traditionally sourced ingredients. Nothing synthetic. Nothing rushed.",
+        ],
+        ["Are your products tested on animals?", "Never."],
+        [
+          "Are they suitable for sensitive skin?",
+          "Yes — every formulation is screened for irritants and free of synthetic fragrance.",
+        ],
+        [
+          "Do you use preservatives?",
+          "We use only natural preservation methods, which is why batches are small and shelf life is honest.",
+        ],
       ],
-      ["Are your products tested on animals?", "Never."],
-      [
-        "Are they suitable for sensitive skin?",
-        "Yes — every formulation is screened for irritants and free of synthetic fragrance.",
+    },
+    {
+      h: "Orders & Shipping",
+      items: [
+        [
+          "How long does shipping take?",
+          "3–5 business days across India. International shipping is available on request.",
+        ],
+        ["Do you ship internationally?", `Yes, on request. Please email ${contactEmail}.`],
+        [
+          "How are products packaged?",
+          "Glass and amber bottles, kraft paper, recyclable filler. No plastic.",
+        ],
       ],
-      [
-        "Do you use preservatives?",
-        "We use only natural preservation methods, which is why batches are small and shelf life is honest.",
+    },
+    {
+      h: "Returns",
+      items: [
+        [
+          "Can I return a product?",
+          "Unopened products can be returned within 7 days. Read our full return policy.",
+        ],
+        [
+          "What if my order arrives damaged?",
+          "Email us within 48 hours with a photo and we will make it right.",
+        ],
       ],
-    ],
-  },
-  {
-    h: "Orders & Shipping",
-    items: [
-      [
-        "How long does shipping take?",
-        "3–5 business days across India. International shipping is available on request.",
-      ],
-      ["Do you ship internationally?", "Yes, on request. Please email hello@trulyroot.com."],
-      [
-        "How are products packaged?",
-        "Glass and amber bottles, kraft paper, recyclable filler. No plastic.",
-      ],
-    ],
-  },
-  {
-    h: "Returns",
-    items: [
-      [
-        "Can I return a product?",
-        "Unopened products can be returned within 7 days. Read our full return policy.",
-      ],
-      [
-        "What if my order arrives damaged?",
-        "Email us within 48 hours with a photo and we will make it right.",
-      ],
-    ],
-  },
-];
+    },
+  ];
+}
 
 function FAQ() {
+  const settings = useContactSettings();
+  const sections = getSections(settings.email);
   return (
     <div className="pt-32 pb-32">
       <FAQPageSchema />

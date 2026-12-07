@@ -31,9 +31,10 @@ export function ContactMessagesManager() {
   const [replyBody, setReplyBody] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
 
-  const loadMessages = () => {
+  const loadMessages = async () => {
     setLoading(true);
-    setMessages(adminService.getContactMessages());
+    const list = await adminService.fetchContactMessages();
+    setMessages(list);
     setLoading(false);
   };
 

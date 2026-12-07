@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { adminService } from "@/services/adminService";
 import { orderRepository } from "@/repositories/orderRepository";
+import { isConfigured } from "@/lib/supabase";
 import { Order, ContactMessage, NewsletterSubscriber, UserProfile } from "@/types";
 import {
   DollarSign,
@@ -31,10 +32,15 @@ export function DashboardSummary({ onNavigate }: DashboardSummaryProps) {
     const loadDashboardData = async () => {
       setLoading(true);
       try {
-        const o = await orderRepository.getOrdersByUserId(null);
+        const [o, c, s] = await Promise.all([
+          orderRepository.getAllOrders(),
+          adminService.fetchContactMessages(),
+          adminService.fetchNewsletterSubscribers(),
+          adminService.fetchCoupons(),
+        ]);
         setOrders(o);
-        setContacts(adminService.getContactMessages());
-        setSubscribers(adminService.getNewsletterSubscribers());
+        setContacts(c);
+        setSubscribers(s);
         setUsers(adminService.getUsers());
       } catch (err) {
         console.error("Error loading dashboard metrics:", err);
@@ -158,7 +164,7 @@ export function DashboardSummary({ onNavigate }: DashboardSummaryProps) {
 
         {/* Metric 2 */}
         <div
-          onClick={() => onNavigate("analytics")}
+          onClick={() => onNavigate("orders")}
           className="border border-hairline bg-charcoal/50 p-6 flex flex-col justify-between hover:border-bone/30 cursor-pointer transition-colors"
         >
           <div className="flex justify-between items-start mb-4">
@@ -308,7 +314,7 @@ export function DashboardSummary({ onNavigate }: DashboardSummaryProps) {
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 border bg-emerald/10 border-emerald/30 text-emerald text-[9px] tracking-wider uppercase font-bold">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald"></span>
-                  Connected
+                  {isConfigured ? "Connected" : "Local Fallback"}
                 </span>
               </div>
 

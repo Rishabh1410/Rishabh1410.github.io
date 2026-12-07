@@ -35,17 +35,16 @@ export const authService = {
     }
   },
 
-  async loginWithGoogle(): Promise<boolean> {
-    const toastId = showToast.loading("Connecting to Google...", "Please wait");
+  async loginWithGoogle(): Promise<{ ok: boolean; url?: string | null }> {
+    const toastId = showToast.loading("Connecting to Google...", "Redirecting to Google sign-in");
     try {
-      await authRepository.signInWithGoogle();
+      const url = await authRepository.signInWithGoogle();
       showToast.dismiss(toastId);
-      // OAuth flow redirecting happens automatically when configured
-      return true;
+      return { ok: true, url };
     } catch (error) {
       showToast.dismiss(toastId);
       handleError(error, "Google sign-in failed.");
-      return false;
+      return { ok: false };
     }
   },
 

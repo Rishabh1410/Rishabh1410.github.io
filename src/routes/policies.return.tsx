@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PolicyLayout, H2, P } from "@/components/site/PolicyLayout";
+import { useContactSettings } from "@/hooks/useContactSettings";
 
 export const Route = createFileRoute("/policies/return")({
   head: () => ({
@@ -11,7 +12,12 @@ export const Route = createFileRoute("/policies/return")({
       },
     ],
   }),
-  component: () => (
+  component: ReturnPolicyPage,
+});
+
+function ReturnPolicyPage() {
+  const settings = useContactSettings();
+  return (
     <PolicyLayout title="Return Policy" updated="June 2026">
       <P>
         We accept returns of unopened products within seven days of delivery. We are unable to
@@ -19,7 +25,7 @@ export const Route = createFileRoute("/policies/return")({
       </P>
       <H2>How to return</H2>
       <P>
-        Write to hello@trulyroot.com with your order number and reason. We will arrange a pickup or
+        Write to {settings.email} with your order number and reason. We will arrange a pickup or
         share a return address.
       </P>
       <H2>Conditions</H2>
@@ -28,5 +34,5 @@ export const Route = createFileRoute("/policies/return")({
         days of receiving the return.
       </P>
     </PolicyLayout>
-  ),
-});
+  );
+}

@@ -68,8 +68,18 @@ export function OrderEmailPreview({ order, items }: OrderEmailPreviewProps) {
               <span className="text-bone">{order.carrier}</span>
             </div>
           )}
+          <div className="flex justify-between">
+            <span className="text-bone/50">Payment Method:</span>
+            <span className="text-bone uppercase">
+              {order.paymentMethod === "upi"
+                ? "UPI"
+                : order.paymentMethod === "card"
+                  ? "Card"
+                  : "Cash on Delivery (COD)"}
+            </span>
+          </div>
           <div className="flex justify-between border-t border-hairline/30 pt-2 text-bone font-semibold">
-            <span>Total Settled:</span>
+            <span>{order.paymentMethod === "cod" ? "Amount Due on Delivery:" : "Total Settled:"}</span>
             <span>₹{order.totalAmount.toLocaleString("en-IN")}</span>
           </div>
         </div>

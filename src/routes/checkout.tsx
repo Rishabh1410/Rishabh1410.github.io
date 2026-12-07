@@ -1,34 +1,30 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
 import { shopService } from "@/services/shopService";
+import { adminService } from "@/services/adminService";
+import { productRepository } from "@/repositories/productRepository";
 import { useCart } from "@/store/shop";
 import { Reveal } from "@/components/site/Reveal";
 import { LinkButton } from "@/components/site/Button";
 import { Product, Order, OrderItem } from "@/types";
 import { showToast } from "@/lib/toast";
 import { useAuth } from "@/hooks/useAuth";
+import { buildOrderWhatsappUrl, dispatchServerWhatsappAlert } from "@/lib/whatsapp";
+import { dispatchOrderEmailNotification } from "@/lib/orderEmail";
+import { CheckoutSuccessView } from "@/components/checkout/CheckoutSuccessView";
 import { orderRepository } from "@/repositories/orderRepository";
-import { STATES } from "@/lib/constants";
-import { OrderInvoiceView, OrderEmailPreview } from "@/components/orders";
+import { supabase, isConfigured } from "@/lib/supabase";
+import { STATES, SHIPPING_RATES, TAX_RATES } from "@/lib/constants";
+import { InvoiceItem } from "@/components/orders";
 import {
-  CheckCircle,
-  CreditCard,
-  Truck,
-  FileText,
-  Mail,
+  Banknote,
   ArrowRight,
-  Lock,
-  User,
-  MapPin,
-  Phone,
   ShoppingBag,
   Loader2,
-  Sparkles,
-  Percent,
-  ChevronRight,
+  Tag,
+  Check,
   ShieldCheck,
   Smartphone,
-  Printer,
   ChevronDown,
 } from "lucide-react";
 
@@ -42,42 +38,60 @@ export const Route = createFileRoute("/checkout")({
   component: Checkout,
 });
 
-// Saved Addresses for Logged-In Users
-const SAVED_ADDRESSES = [
-  {
-    id: "address-1",
-    label: "Primary Residence (Mumbai)",
-    fullName: "Rishabh Verma",
-    address: "Flat 402, Sea Breeze Apartments, Carter Road, Bandra West",
-    city: "Mumbai",
-    state: "Maharashtra",
-    postalCode: "400050",
-    phone: "+91 98765 43210",
-  },
-  {
-    id: "address-2",
-    label: "Office Headquarters (Bengaluru)",
-    fullName: "Rishabh Verma",
-    address: "Level 4, Block C, Tech Park, Whitefield",
-    city: "Bengaluru",
-    state: "Karnataka",
-    postalCode: "560066",
-    phone: "+91 98765 01234",
-  },
-];
+interface SavedAddress {
+  id: string;
+  label: string;
+  fullName: string;
+  address: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  phone: string;
+}
+
+function getSavedAddressesForUser(userId: string): SavedAddress[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(`root-saved-addresses-${userId}`);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedAddressesForUser(userId: string, list: SavedAddress[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(`root-saved-addresses-${userId}`, JSON.stringify(list));
+  } catch (e) {
+    console.warn("Could not save address list:", e);
+  }
+}
 
 function Checkout() {
   const items = useCart((s) => s.items);
+  const couponCode = useCart((s) => s.couponCode);
+  const setCouponCode = useCart((s) => s.setCouponCode);
+  const shippingMethod = useCart((s) => s.shippingMethod);
+  const setShippingMethod = useCart((s) => s.setShippingMethod);
   const clearCart = useCart((s) => s.clear);
   const { user } = useAuth();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
 
   // Checkout Page State (form -> processing -> confirmed)
   const [checkoutStep, setCheckoutStep] = useState<"form" | "processing" | "confirmed">("form");
   const [processingStatus, setProcessingStatus] = useState("");
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+  const [confirmedSnapshot, setConfirmedSnapshot] = useState<{
+    items: InvoiceItem[];
+    subtotal: number;
+    discountAmount: number;
+    shippingCost: number;
+    taxAmount: number;
+  } | null>(null);
 
   // Address Inputs & Selection
   const [selectedAddressId, setSelectedAddressId] = useState<string>("custom");
@@ -89,62 +103,90 @@ function Checkout() {
   const [selectedState, setSelectedState] = useState("MH");
   const [postalCode, setPostalCode] = useState("");
 
-  // Payment State
-  const [paymentMethod, setPaymentMethod] = useState<"card" | "upi">("card");
-  const [cardNumber, setCardNumber] = useState("");
-  const [cardExpiry, setCardExpiry] = useState("");
-  const [cardCvv, setCardCvv] = useState("");
-  const [upiId, setUpiId] = useState("");
+  // Coupon input on Checkout
+  const [couponInput, setCouponInput] = useState(couponCode || "");
 
-  // Courier preference
-  const [shippingMethod, setShippingMethod] = useState<"standard" | "express">("standard");
+  // Payment State: COD active now, UPI scheduled for next phase
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "upi">("cod");
 
   // Post-purchase interactive tools
-  const [viewingInvoice, setViewingInvoice] = useState(false);
-  const [viewingEmailPreview, setViewingEmailPreview] = useState(false);
+  const [confirmedWhatsappUrl, setConfirmedWhatsappUrl] = useState<string | null>(null);
+  const [whatsappAutoSent, setWhatsappAutoSent] = useState(false);
 
-  // Pre-load products
+  // Pre-load products & saved addresses
   useEffect(() => {
     shopService.getProducts().then((data) => {
       setProducts(data);
       setLoading(false);
     });
 
-    // Populate guest or logged-in basic credentials
-    if (user) {
+    const loadUserAddresses = async () => {
+      if (!user) {
+        setSavedAddresses([]);
+        try {
+          const cached = localStorage.getItem("root-guest-address");
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            setFullName(parsed.fullName || "");
+            setEmail(parsed.email || "");
+            setPhone(parsed.phone || "");
+            setAddress(parsed.address || "");
+            setCity(parsed.city || "");
+            setPostalCode(parsed.postalCode || "");
+            setSelectedState(parsed.stateCode || "MH");
+          }
+        } catch (e) {
+          console.warn("Could not load guest address cache:", e);
+        }
+        return;
+      }
+
       setEmail(user.email);
       setFullName(user.fullName || "");
 
-      // Select first saved address by default if logged in
-      if (SAVED_ADDRESSES.length > 0) {
-        setSelectedAddressId(SAVED_ADDRESSES[0].id);
-        const addr = SAVED_ADDRESSES[0];
+      let list = getSavedAddressesForUser(user.id);
+      if (isConfigured) {
+        try {
+          const { data } = await supabase
+            .from("addresses")
+            .select("*")
+            .eq("user_id", user.id)
+            .is("deleted_at", null);
+          if (data && data.length > 0) {
+            list = (data as Record<string, unknown>[]).map((a, idx: number) => ({
+              id: String(a.id || `sb-addr-${idx}`),
+              label: a.is_default ? "Default Address" : `Saved Address ${idx + 1}`,
+              fullName: user.fullName || user.email.split("@")[0],
+              address: String(a.address_line1 || ""),
+              city: String(a.city || ""),
+              state: String(a.state || "Maharashtra"),
+              postalCode: String(a.postal_code || ""),
+              phone: String(a.phone || ""),
+            }));
+            persistSavedAddressesForUser(user.id, list);
+          }
+        } catch (err) {
+          console.warn("[Checkout] Could not fetch Supabase addresses:", err);
+        }
+      }
+
+      setSavedAddresses(list);
+      if (list.length > 0) {
+        const addr = list[0];
+        setSelectedAddressId(addr.id);
         setFullName(addr.fullName);
         setAddress(addr.address);
         setCity(addr.city);
         setPostalCode(addr.postalCode);
         setPhone(addr.phone);
-        const matchedState = STATES.find((s) => s.name === addr.state);
+        const matchedState = STATES.find(
+          (s) => s.name === addr.state || s.code === addr.state,
+        );
         if (matchedState) setSelectedState(matchedState.code);
       }
-    } else {
-      // Try to load guest address cache for convenience
-      try {
-        const cached = localStorage.getItem("root-guest-address");
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          setFullName(parsed.fullName || "");
-          setEmail(parsed.email || "");
-          setPhone(parsed.phone || "");
-          setAddress(parsed.address || "");
-          setCity(parsed.city || "");
-          setPostalCode(parsed.postalCode || "");
-          setSelectedState(parsed.stateCode || "MH");
-        }
-      } catch (e) {
-        console.warn("Could not load guest address cache:", e);
-      }
-    }
+    };
+
+    loadUserAddresses();
   }, [user]);
 
   // Handle Address Selection Changes
@@ -157,14 +199,16 @@ function Checkout() {
       setPostalCode("");
       setPhone("");
     } else {
-      const addr = SAVED_ADDRESSES.find((a) => a.id === id);
+      const addr = savedAddresses.find((a) => a.id === id);
       if (addr) {
         setFullName(addr.fullName);
         setAddress(addr.address);
         setCity(addr.city);
         setPostalCode(addr.postalCode);
         setPhone(addr.phone);
-        const matchedState = STATES.find((s) => s.name === addr.state);
+        const matchedState = STATES.find(
+          (s) => s.name === addr.state || s.code === addr.state,
+        );
         if (matchedState) setSelectedState(matchedState.code);
       }
     }
@@ -181,21 +225,57 @@ function Checkout() {
     return rows.reduce((sum, r) => sum + r.product.price * r.qty, 0);
   }, [rows]);
 
+  const activeCoupon = useMemo(() => {
+    if (!couponCode || subtotal === 0) return null;
+    const res = adminService.validateCoupon(couponCode, subtotal);
+    return res.valid && res.coupon ? res.coupon : null;
+  }, [couponCode, subtotal]);
+
+  const discountAmount = useMemo(() => {
+    if (!activeCoupon || subtotal === 0) return 0;
+    if (activeCoupon.type === "percentage") {
+      return Math.round(subtotal * (activeCoupon.value / 100));
+    }
+    if (activeCoupon.type === "flat") {
+      return Math.min(activeCoupon.value, subtotal);
+    }
+    return 0;
+  }, [activeCoupon, subtotal]);
+
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+
   const shippingCost = useMemo(() => {
     if (subtotal === 0) return 0;
-    if (shippingMethod === "express") return 250;
-    return subtotal >= 1500 ? 0 : 99; // Free shipping over ₹1500
-  }, [subtotal, shippingMethod]);
+    if (shippingMethod === "express") return SHIPPING_RATES.EXPRESS;
+    return discountedSubtotal >= SHIPPING_RATES.FREE_THRESHOLD ? 0 : SHIPPING_RATES.STANDARD;
+  }, [subtotal, discountedSubtotal, shippingMethod]);
 
-  const gstRate = 0.18; // 18% GST on Premium Cosmetics
-  const cgstAmount = useMemo(() => Math.round((subtotal * gstRate) / 2), [subtotal]);
-  const sgstAmount = useMemo(() => Math.round((subtotal * gstRate) / 2), [subtotal]);
+  const cgstAmount = useMemo(
+    () => Math.round((discountedSubtotal * TAX_RATES.GST) / 2),
+    [discountedSubtotal],
+  );
+  const sgstAmount = useMemo(
+    () => Math.round((discountedSubtotal * TAX_RATES.GST) / 2),
+    [discountedSubtotal],
+  );
   const calculatedTax = cgstAmount + sgstAmount;
 
-  const finalTotal = subtotal + shippingCost + calculatedTax;
+  const finalTotal = discountedSubtotal + shippingCost + calculatedTax;
+
+  const handleApplyCoupon = () => {
+    const clean = couponInput.trim().toUpperCase();
+    if (!clean) return;
+    const validation = adminService.validateCoupon(clean, subtotal);
+    if (validation.valid && validation.coupon) {
+      setCouponCode(validation.coupon.code);
+      showToast.success("Coupon applied", `${validation.coupon.code} discount applied.`);
+    } else {
+      showToast.error("Invalid coupon", validation.error || "Code is invalid or expired.");
+    }
+  };
 
   // Checkout submission handler
-  const handleCheckoutSubmit = (e: React.FormEvent) => {
+  const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!email || !fullName || !address || !city || !postalCode || !phone) {
@@ -203,13 +283,11 @@ function Checkout() {
       return;
     }
 
-    if (paymentMethod === "card" && (!cardNumber || !cardExpiry || !cardCvv)) {
-      showToast.error("Payment incomplete", "Please enter your credit card credentials.");
-      return;
-    }
-
-    if (paymentMethod === "upi" && !upiId) {
-      showToast.error("UPI incomplete", "Please enter your UPI Virtual Payment Address.");
+    if (paymentMethod === "upi") {
+      showToast.info(
+        "UPI Coming Soon",
+        "UPI payment integration will be enabled soon. Please choose Cash on Delivery (COD) for now.",
+      );
       return;
     }
 
@@ -233,71 +311,163 @@ function Checkout() {
       }
     }
 
-    // Begin simulated secure processing steps
+    // Process order immediately without artificial timers so user activation is preserved cleanly
     setCheckoutStep("processing");
-
-    const steps = [
-      "Verifying botanical reserve reserves...",
-      "Allocating sterile batch lots...",
-      "Configuring Delhivery Safe Skincare courier route...",
-      "Settling secure SSL transaction channel...",
-      "Finalizing order documentation...",
-    ];
-
-    let currentStep = 0;
-    setProcessingStatus(steps[currentStep]);
-
-    const interval = setInterval(() => {
-      currentStep++;
-      if (currentStep < steps.length) {
-        setProcessingStatus(steps[currentStep]);
-      } else {
-        clearInterval(interval);
-        completeOrderPlacement();
-      }
-    }, 1200);
+    setProcessingStatus("Finalizing your Cash on Delivery order...");
+    await completeOrderPlacement();
   };
 
   const completeOrderPlacement = async () => {
     try {
+      const stateName = STATES.find((s) => s.code === selectedState)?.name || selectedState;
       const orderData = {
         userId: user?.id,
-        email,
-        fullName,
-        address,
-        city,
-        postalCode,
-        phone,
+        email: email.trim(),
+        fullName: fullName.trim(),
+        address: address.trim(),
+        city: city.trim(),
+        state: stateName,
+        postalCode: postalCode.trim(),
+        phone: phone.trim(),
+        subtotal,
+        discountAmount,
+        shippingCost,
+        taxAmount: calculatedTax,
+        couponCode: activeCoupon?.code,
+        paymentMethod: "cod" as const,
+        paymentStatus: "pending" as const,
         totalAmount: finalTotal,
       };
 
       const orderItems: OrderItem[] = rows.map((r) => ({
         productSlug: r.slug,
         qty: r.qty,
-        price: r.product.price,
+        price: r.product?.price ?? 0,
       }));
 
-      // Store in durable persistent system (LocalStorage & Supabase)
+      const snapshotItems: InvoiceItem[] = rows.map((r) => ({
+        slug: r.slug,
+        name: r.product?.name || r.slug,
+        tagline: r.product?.tagline || "",
+        size: r.product?.size || "",
+        price: r.product?.price ?? 0,
+        qty: r.qty,
+      }));
+
+      // Store order + items + payment row cleanly in Supabase & local backup
       const finalOrder = await orderRepository.createOrder(orderData, orderItems);
 
-      // Update stock levels locally in memory/localStorage (simulated inventory decrement)
+      // Increment coupon usage if applied
+      if (activeCoupon) {
+        adminService.incrementCouponUsage(activeCoupon.code);
+      }
+
+      // Sync phone & address to Supabase for signed-in customer
+      if (user) {
+        if (isConfigured && phone.trim()) {
+          Promise.resolve(
+            supabase
+              .from("profiles")
+              .update({ phone: phone.trim(), full_name: fullName.trim() })
+              .eq("id", user.id),
+          ).catch(() => {});
+        }
+
+        if (selectedAddressId === "custom") {
+          const newAddr: SavedAddress = {
+            id: `addr-${Date.now()}`,
+            label: `${city.trim()} (${postalCode.trim()})`,
+            fullName: fullName.trim(),
+            address: address.trim(),
+            city: city.trim(),
+            state: stateName,
+            postalCode: postalCode.trim(),
+            phone: phone.trim(),
+          };
+          const updated = [newAddr, ...savedAddresses].slice(0, 4);
+          setSavedAddresses(updated);
+          persistSavedAddressesForUser(user.id, updated);
+
+          if (isConfigured) {
+            try {
+              await supabase.from("addresses").insert({
+                user_id: user.id,
+                address_line1: newAddr.address,
+                city: newAddr.city,
+                state: newAddr.state,
+                postal_code: newAddr.postalCode,
+                phone: newAddr.phone,
+                is_default: updated.length === 1,
+              });
+            } catch (addrErr) {
+              console.warn("[Checkout] Supabase address save note:", addrErr);
+            }
+          }
+        }
+      }
+
+      // Decrement stock safely via RPC (no 406 Admin-RLS errors in Supabase logs)
       for (const item of rows) {
         try {
-          const currentStock = item.product.stock !== undefined ? item.product.stock : 20;
-          const newStock = Math.max(0, currentStock - item.qty);
-          await shopService.updateProduct(item.slug, { stock: newStock });
+          await productRepository.decrementStock(item.slug, item.qty);
         } catch (stockErr) {
           console.warn("Stock decrement warning:", stockErr);
         }
       }
 
+      // Read latest ContactSettings directly (including syncing if client opened /checkout straight away)
+      let latestContact = adminService.getContactSettings();
+      if (isConfigured && !latestContact.whatsappNumber) {
+        await adminService.syncFromSupabase();
+        latestContact = adminService.getContactSettings();
+      }
+
+      const whatsappEnabled =
+        Boolean(latestContact.whatsappOrdersEnabled) || Boolean(latestContact.whatsappNumber?.trim());
+      const whatsappUrl = whatsappEnabled
+        ? buildOrderWhatsappUrl(latestContact.whatsappNumber, finalOrder, snapshotItems)
+        : null;
+      setConfirmedWhatsappUrl(whatsappUrl);
+
+      const serverPush = whatsappEnabled
+        ? await dispatchServerWhatsappAlert(finalOrder, snapshotItems, {
+            ...latestContact,
+            whatsappOrdersEnabled: whatsappEnabled,
+          })
+        : { sent: false, channels: [] };
+      setWhatsappAutoSent(serverPush.sent);
+
+      // Dispatch rich HTML order notification email with full details & direct customer WhatsApp CTA
+      void dispatchOrderEmailNotification({
+        eventType: "order_placed",
+        order: finalOrder,
+        items: snapshotItems,
+        customerPhoneOverride: user?.phone || finalOrder.phone,
+        settings: latestContact,
+      });
+
+      setConfirmedSnapshot({
+        items: snapshotItems,
+        subtotal,
+        discountAmount,
+        shippingCost,
+        taxAmount: calculatedTax,
+      });
       setConfirmedOrder(finalOrder);
       setCheckoutStep("confirmed");
-      clearCart(); // Wipe current cart
+      clearCart();
       showToast.success(
-        "Skincare ritual secured",
-        `Order placed successfully! Receipt code: ${finalOrder.id.slice(0, 8).toUpperCase()}`,
+        "COD Order Confirmed",
+        `Order placed successfully! Reference: ${finalOrder.id.slice(0, 8).toUpperCase()}`,
       );
+
+      if (whatsappUrl && !serverPush.sent && typeof window !== "undefined") {
+        try {
+          window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+        } catch {
+          // Popup blocker safety: prominent WhatsApp button renders on confirmation view
+        }
+      }
     } catch (err) {
       console.error("Critical placement failure:", err);
       showToast.error(
@@ -333,174 +503,14 @@ function Checkout() {
 
   // STEP 2: Confirmed Successful Screen
   if (checkoutStep === "confirmed" && confirmedOrder) {
-    const expectedDelivery = new Date();
-    expectedDelivery.setDate(expectedDelivery.getDate() + 4);
-    const dateFormatted = expectedDelivery.toLocaleDateString("en-IN", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
-
     return (
-      <div className="pt-32 pb-32 bg-ink min-h-screen">
-        <div className="mx-auto max-w-[900px] px-6">
-          <div className="text-center mb-16 space-y-6">
-            <CheckCircle className="w-16 h-16 text-emerald mx-auto stroke-[1.1] animate-bounce" />
-            <div className="space-y-2">
-              <p className="eyebrow text-emerald">Ritual Confirmed</p>
-              <h1 className="font-display text-5xl text-bone leading-tight">
-                Your formulations are secured.
-              </h1>
-              <p className="text-bone/55 text-xs tracking-wide">
-                ORDER ID:{" "}
-                <span className="font-mono text-bone font-medium">
-                  {confirmedOrder.id.toUpperCase()}
-                </span>
-              </p>
-            </div>
-          </div>
-
-          {/* Core Order Summary Panel */}
-          <div className="bg-charcoal border border-hairline p-8 lg:p-12 space-y-8 mb-10">
-            <div className="flex flex-col sm:flex-row justify-between border-b border-hairline pb-6 gap-4">
-              <div>
-                <p className="eyebrow text-bone/45 mb-1">Expected Delivery</p>
-                <p className="text-emerald font-medium text-sm flex items-center gap-1.5">
-                  <Truck className="w-4 h-4" />
-                  {dateFormatted}
-                </p>
-              </div>
-              <div>
-                <p className="eyebrow text-bone/45 mb-1">Shipping Courier</p>
-                <p className="text-bone text-sm font-mono">{confirmedOrder.carrier}</p>
-              </div>
-              <div>
-                <p className="eyebrow text-bone/45 mb-1">Delhivery Code</p>
-                <p className="text-bone text-sm font-mono text-emerald font-semibold">
-                  {confirmedOrder.trackingNumber}
-                </p>
-              </div>
-            </div>
-
-            {/* Recipient Details */}
-            <div className="grid md:grid-cols-2 gap-8 py-2">
-              <div>
-                <p className="eyebrow text-bone/45 mb-2">Delivery Address</p>
-                <div className="text-xs text-bone/70 space-y-1">
-                  <p className="font-semibold text-bone text-sm mb-1">{confirmedOrder.fullName}</p>
-                  <p>{confirmedOrder.address}</p>
-                  <p>
-                    {confirmedOrder.city},{" "}
-                    {STATES.find((s) => s.code === selectedState)?.name || "Maharashtra"} -{" "}
-                    {confirmedOrder.postalCode}
-                  </p>
-                  <p className="flex items-center gap-1.5 mt-2 text-bone/45">
-                    <Phone className="w-3.5 h-3.5" />
-                    {confirmedOrder.phone}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <p className="eyebrow text-bone/45 mb-2">Checkout Summary</p>
-                <div className="space-y-2 text-xs text-bone/70">
-                  <div className="flex justify-between">
-                    <span>Subtotal</span>
-                    <span>₹{subtotal.toLocaleString("en-IN")}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>GST (18%)</span>
-                    <span>₹{calculatedTax.toLocaleString("en-IN")}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Shipping</span>
-                    <span>{shippingCost === 0 ? "Complimentary" : `₹${shippingCost}`}</span>
-                  </div>
-                  <div className="hairline my-2" />
-                  <div className="flex justify-between text-bone font-medium text-sm">
-                    <span>Total Settled</span>
-                    <span>₹{confirmedOrder.totalAmount.toLocaleString("en-IN")}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Post-Purchase Interactivities Panel */}
-            <div className="border-t border-hairline pt-8 grid sm:grid-cols-2 gap-4">
-              <button
-                type="button"
-                onClick={() => setViewingInvoice(!viewingInvoice)}
-                className="flex items-center justify-center gap-2 px-6 py-4 border border-hairline hover:border-bone text-[11px] uppercase tracking-widest text-bone transition-all"
-              >
-                <FileText className="w-4 h-4 text-bone/50" />
-                <span>{viewingInvoice ? "Hide PDF Invoice" : "Generate Invoice Receipt"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setViewingEmailPreview(!viewingEmailPreview)}
-                className="flex items-center justify-center gap-2 px-6 py-4 border border-hairline hover:border-bone text-[11px] uppercase tracking-widest text-bone transition-all"
-              >
-                <Mail className="w-4 h-4 text-bone/50" />
-                <span>
-                  {viewingEmailPreview ? "Hide Email Confirmation" : "Preview Confirmation Email"}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Interactive Panel: Vector Skincare Invoice (Itemized Receipt) */}
-          {viewingInvoice && (
-            <div className="mb-10">
-              <OrderInvoiceView
-                order={confirmedOrder}
-                items={rows.map((r) => ({
-                  slug: r.slug,
-                  name: r.product.name,
-                  tagline: r.product.tagline,
-                  size: r.product.size,
-                  price: r.product.price,
-                  qty: r.qty,
-                }))}
-              />
-            </div>
-          )}
-
-          {/* Interactive Panel: Email Confirmation Mockup */}
-          {viewingEmailPreview && (
-            <div className="mb-10">
-              <OrderEmailPreview
-                order={confirmedOrder}
-                items={rows.map((r) => ({
-                  slug: r.slug,
-                  name: r.product.name,
-                  tagline: r.product.tagline,
-                  size: r.product.size,
-                  price: r.product.price,
-                  qty: r.qty,
-                }))}
-              />
-            </div>
-          )}
-
-          <div className="flex flex-col sm:flex-row justify-center gap-4 pt-4 border-t border-hairline">
-            <Link
-              to="/account/orders"
-              className="px-8 py-4 bg-emerald border border-emerald text-bone text-center text-[11px] tracking-widest uppercase font-medium hover:bg-forest hover:border-forest transition-colors"
-            >
-              Track Order in Dashboard
-            </Link>
-
-            <Link
-              to="/shop"
-              className="px-8 py-4 border border-hairline hover:border-bone text-bone text-center text-[11px] tracking-widest uppercase font-medium transition-colors"
-            >
-              Continue Browsing
-            </Link>
-          </div>
-        </div>
-      </div>
+      <CheckoutSuccessView
+        order={confirmedOrder}
+        selectedState={selectedState}
+        snapshot={confirmedSnapshot}
+        whatsappUrl={confirmedWhatsappUrl}
+        whatsappAutoSent={whatsappAutoSent}
+      />
     );
   }
 
@@ -557,12 +567,12 @@ function Checkout() {
         <div className="mx-auto max-w-[1500px] px-6 lg:px-12 grid lg:grid-cols-12 gap-16">
           {/* Main Shipping / Payment form */}
           <form onSubmit={handleCheckoutSubmit} className="lg:col-span-7 space-y-12">
-            {/* Address Selection Section (Only for Logged in Users) */}
-            {user && SAVED_ADDRESSES.length > 0 && (
+            {/* Address Selection Section (Only for Logged in Users with Saved Addresses) */}
+            {user && savedAddresses.length > 0 && (
               <section className="bg-charcoal/40 border border-hairline p-6 space-y-4">
                 <p className="eyebrow text-emerald mb-2">Saved Addresses</p>
                 <div className="grid sm:grid-cols-2 gap-4">
-                  {SAVED_ADDRESSES.map((addr) => (
+                  {savedAddresses.map((addr) => (
                     <label
                       key={addr.id}
                       className={`border p-4 block cursor-pointer transition-all ${
@@ -722,22 +732,22 @@ function Checkout() {
               </div>
             </Section>
 
-            {/* Payment Section */}
-            <Section title="3. Financial Settlement (PREPAID)">
+            {/* Payment Section: COD active now, UPI scheduled for later */}
+            <Section title="3. Payment Method">
               <div className="bg-charcoal/50 border border-hairline p-6 space-y-6">
                 {/* Payment Option Selector */}
                 <div className="flex gap-4 border-b border-hairline/40 pb-4">
                   <button
                     type="button"
-                    onClick={() => setPaymentMethod("card")}
+                    onClick={() => setPaymentMethod("cod")}
                     className={`flex-1 py-3 text-[10px] tracking-wider uppercase border font-medium flex items-center justify-center gap-2 transition-colors ${
-                      paymentMethod === "card"
+                      paymentMethod === "cod"
                         ? "bg-bone text-charcoal border-bone"
                         : "bg-transparent text-bone/65 border-hairline hover:border-bone/35"
                     }`}
                   >
-                    <CreditCard className="w-4 h-4" />
-                    <span>Credit / Debit Card</span>
+                    <Banknote className="w-4 h-4" />
+                    <span>Cash on Delivery (COD)</span>
                   </button>
 
                   <button
@@ -746,76 +756,41 @@ function Checkout() {
                     className={`flex-1 py-3 text-[10px] tracking-wider uppercase border font-medium flex items-center justify-center gap-2 transition-colors ${
                       paymentMethod === "upi"
                         ? "bg-bone text-charcoal border-bone"
-                        : "bg-transparent text-bone/65 border-hairline hover:border-bone/35"
+                        : "bg-transparent text-bone/50 border-hairline hover:border-bone/35"
                     }`}
                   >
                     <Smartphone className="w-4 h-4" />
-                    <span>BHIM UPI / GPAY</span>
+                    <span>UPI (Coming Soon)</span>
                   </button>
                 </div>
 
-                {paymentMethod === "card" ? (
-                  <div className="space-y-4">
-                    <label className="block">
-                      <span className="eyebrow text-bone/45 block mb-1">Card Number</span>
-                      <input
-                        type="text"
-                        maxLength={19}
-                        placeholder="4111 2222 3333 4444"
-                        value={cardNumber}
-                        onChange={(e) =>
-                          setCardNumber(
-                            e.target.value
-                              .replace(/\s?/g, "")
-                              .replace(/(\d{4})/g, "$1 ")
-                              .trim(),
-                          )
-                        }
-                        className="w-full bg-ink/50 border border-hairline focus:border-emerald outline-none px-4 py-3 text-bone transition-colors font-mono text-sm"
-                      />
-                    </label>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <label className="block">
-                        <span className="eyebrow text-bone/45 block mb-1">Expiration Date</span>
-                        <input
-                          type="text"
-                          maxLength={5}
-                          placeholder="MM/YY"
-                          value={cardExpiry}
-                          onChange={(e) => setCardExpiry(e.target.value)}
-                          className="w-full bg-ink/50 border border-hairline focus:border-emerald outline-none px-4 py-3 text-bone transition-colors font-mono text-sm"
-                        />
-                      </label>
-
-                      <label className="block">
-                        <span className="eyebrow text-bone/45 block mb-1">Security Code (CVV)</span>
-                        <input
-                          type="password"
-                          maxLength={3}
-                          placeholder="***"
-                          value={cardCvv}
-                          onChange={(e) => setCardCvv(e.target.value)}
-                          className="w-full bg-ink/50 border border-hairline focus:border-emerald outline-none px-4 py-3 text-bone transition-colors font-mono text-sm"
-                        />
-                      </label>
+                {paymentMethod === "cod" ? (
+                  <div className="space-y-3 bg-ink/40 border border-emerald/30 p-5">
+                    <div className="flex items-center gap-2 text-emerald text-xs font-medium">
+                      <Check className="w-4 h-4" />
+                      <span>Cash on Delivery Selected — Zero Advance Fee</span>
                     </div>
+                    <p className="text-xs text-bone/70 leading-relaxed">
+                      Pay ₹{finalTotal.toLocaleString("en-IN")} in cash when your handcrafted
+                      formulations arrive at your doorstep. Our courier partner confirms receipt
+                      immediately upon delivery.
+                    </p>
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    <label className="block">
-                      <span className="eyebrow text-bone/45 block mb-1">UPI ID (VPA)</span>
-                      <input
-                        type="text"
-                        placeholder="rishabhverma@okaxis"
-                        value={upiId}
-                        onChange={(e) => setUpiId(e.target.value)}
-                        className="w-full bg-ink/50 border border-hairline focus:border-emerald outline-none px-4 py-3 text-bone transition-colors font-mono text-sm lowercase"
-                      />
-                    </label>
-                    <p className="text-[10px] text-bone/45 italic leading-relaxed">
-                      Accept the collect payment notification on your UPI app (Google Pay, PhonePe,
-                      Paytm, or BHIM) to settle your compounding reservation.
+                  <div className="space-y-3 bg-ink/40 border border-hairline p-5">
+                    <p className="text-xs text-bone font-medium">
+                      UPI Integration (Google Pay / PhonePe / BHIM) — Coming Soon
+                    </p>
+                    <p className="text-[11px] text-bone/60 leading-relaxed">
+                      Direct UPI payment collection is scheduled for our next release. Please select{" "}
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("cod")}
+                        className="text-emerald underline font-medium"
+                      >
+                        Cash on Delivery (COD)
+                      </button>{" "}
+                      to place your order right now.
                     </p>
                   </div>
                 )}
@@ -823,7 +798,7 @@ function Checkout() {
                 <div className="flex items-center gap-2 text-[10px] font-mono text-bone/45 pt-2 border-t border-hairline/30">
                   <ShieldCheck className="w-4 h-4 text-emerald" />
                   <span>
-                    PREPAID ONLY: Sincere Micro-Batching requires upfront secure settlement.
+                    PAY AT DOORSTEP: Every small-batch order is packed fresh upon COD confirmation.
                   </span>
                 </div>
               </div>
@@ -832,9 +807,14 @@ function Checkout() {
             {/* Action Submit */}
             <button
               type="submit"
-              className="w-full px-8 py-5 text-[11px] tracking-[0.24em] uppercase bg-bone text-charcoal border border-bone hover:bg-transparent hover:text-bone transition-all duration-500 font-semibold flex items-center justify-center gap-2"
+              disabled={paymentMethod === "upi"}
+              className={`w-full px-8 py-5 text-[11px] tracking-[0.24em] uppercase border transition-all duration-500 font-semibold flex items-center justify-center gap-2 ${
+                paymentMethod === "upi"
+                  ? "bg-bone/10 text-bone/40 border-hairline cursor-not-allowed"
+                  : "bg-bone text-charcoal border-bone hover:bg-transparent hover:text-bone"
+              }`}
             >
-              <span>Commit Order Settlement</span>
+              <span>Place Cash on Delivery Order</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
@@ -885,7 +865,7 @@ function Checkout() {
                       onChange={() => setShippingMethod("standard")}
                       className="accent-bone"
                     />
-                    <span>Standard {subtotal >= 1500 ? "(Free)" : "(₹99)"}</span>
+                    <span>Standard {discountedSubtotal >= 1500 ? "(Free)" : "(₹99)"}</span>
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer text-bone/80">
                     <input
@@ -900,12 +880,61 @@ function Checkout() {
                 </div>
               </div>
 
+              {/* Coupon Input on Checkout */}
+              <div className="space-y-2">
+                {!activeCoupon ? (
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Tag className="w-3.5 h-3.5 text-bone/35 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="COUPON CODE"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value)}
+                        className="w-full bg-ink border border-hairline text-bone text-[11px] tracking-wider uppercase pl-9 pr-3 py-2 focus:outline-none focus:border-bone/50 placeholder:text-bone/25"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleApplyCoupon}
+                      className="px-4 py-2 border border-bone/60 hover:bg-bone hover:text-charcoal text-bone text-[10px] font-medium uppercase tracking-widest transition-all"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between bg-emerald/10 border border-emerald/25 px-3 py-2 text-xs text-emerald">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <Check className="w-3.5 h-3.5" />
+                      Active: {activeCoupon.code} (-₹{discountAmount.toLocaleString("en-IN")})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCouponCode(null);
+                        setCouponInput("");
+                      }}
+                      className="text-emerald hover:text-emerald/70 uppercase tracking-wider text-[10px] font-semibold"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+
               {/* Row Breakdowns */}
               <div className="space-y-3.5 text-xs text-bone/80 font-medium">
                 <div className="flex justify-between">
                   <span className="text-bone/55">Skincare Subtotal</span>
                   <span>₹{subtotal.toLocaleString("en-IN")}</span>
                 </div>
+
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald">
+                    <span>Discount ({activeCoupon?.code})</span>
+                    <span>- ₹{discountAmount.toLocaleString("en-IN")}</span>
+                  </div>
+                )}
 
                 <div className="flex justify-between">
                   <span className="text-bone/55">Estimated Tax (18% GST)</span>
@@ -920,21 +949,21 @@ function Checkout() {
                 <div className="hairline" />
 
                 <div className="flex justify-between text-bone font-display text-2xl pt-2">
-                  <span>Total Due</span>
+                  <span>Total (COD)</span>
                   <span className="text-emerald">₹{finalTotal.toLocaleString("en-IN")}</span>
                 </div>
               </div>
 
-              {/* Secure transaction badge */}
+              {/* COD verification badge */}
               <div className="bg-ink/30 border border-hairline p-4 text-[10px] leading-relaxed text-bone/45 space-y-1 flex items-start gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-emerald shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold text-bone/60 uppercase tracking-widest text-[8px]">
-                    SSL Encrypted Gateway
+                    Verified COD Dispatch
                   </p>
                   <p>
-                    All sensitive payment credentials are tokenized directly over secure tunnels.
-                    Your data is never cached on our servers.
+                    No card or UPI details required right now. Pay safely in cash upon doorstep
+                    delivery.
                   </p>
                 </div>
               </div>

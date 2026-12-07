@@ -1,6 +1,9 @@
-import { products } from "@/data/products";
+import { products, ASSETS } from "@/data/products";
+import { COMPANY_DETAILS } from "@/lib/constants";
+import { getSiteUrl } from "@/lib/siteConfig";
+import { useContactSettings } from "@/hooks/useContactSettings";
+import { useHomepageMedia } from "@/hooks/useCmsData";
 
-// Base Schema.org component
 interface StructuredDataProps {
   data: Record<string, unknown>;
 }
@@ -11,86 +14,78 @@ export function StructuredData({ data }: StructuredDataProps) {
   );
 }
 
-// 1. Organization Schema
 export function OrganizationSchema() {
+  const siteUrl = getSiteUrl();
+  const settings = useContactSettings();
+  const media = useHomepageMedia();
+  const logoSrc = media.logoUrl || ASSETS.logo;
   const data = {
     "@context": "https://schema.org",
     "@type": "Organization",
-    "@id": "https://trulyroot.com/#organization",
-    name: "Root Truly Natural",
-    url: "https://trulyroot.com",
+    ...(siteUrl ? { "@id": `${siteUrl}/#organization`, url: siteUrl } : {}),
+    name: settings.brandName || COMPANY_DETAILS.legalName,
     logo: {
       "@type": "ImageObject",
-      "@id": "https://trulyroot.com/#logo",
-      url: "https://trulyroot.com/assets/root-logo.png",
-      caption: "Root Truly Natural Logo",
+      url: logoSrc.startsWith("http") || !siteUrl ? logoSrc : `${siteUrl}${logoSrc}`,
+      caption: `${settings.brandName || COMPANY_DETAILS.brandName} Logo`,
     },
-    sameAs: ["https://instagram.com/trulyroot", "https://twitter.com/trulyroot"],
+    ...(settings.instagramUrl ? { sameAs: [settings.instagramUrl] } : {}),
     description:
       "Root crafts pure, gentle and honest natural skincare in small batches — Glow Drops, Glow Face Pack and Herbal Shampoo.",
     contactPoint: {
       "@type": "ContactPoint",
-      email: "contact@trulyroot.com",
+      email: settings.email || COMPANY_DETAILS.supportEmail,
       contactType: "customer support",
     },
   };
   return <StructuredData data={data} />;
 }
 
-// 2. WebSite Schema
 export function WebSiteSchema() {
+  const siteUrl = getSiteUrl();
   const data = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    "@id": "https://trulyroot.com/#website",
-    url: "https://trulyroot.com",
-    name: "Root Truly Natural",
+    ...(siteUrl ? { "@id": `${siteUrl}/#website`, url: siteUrl } : {}),
+    name: COMPANY_DETAILS.legalName,
     description: "Handcrafted truly natural skincare made in small batches. Pure. Gentle. Honest.",
-    publisher: {
-      "@id": "https://trulyroot.com/#organization",
-    },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: "https://trulyroot.com/search?q={search_term_string}",
-      },
-      "query-input": "required name=search_term_string",
-    },
+    ...(siteUrl
+      ? {
+          potentialAction: {
+            "@type": "SearchAction",
+            target: {
+              "@type": "EntryPoint",
+              urlTemplate: `${siteUrl}/shop?q={search_term_string}`,
+            },
+            "query-input": "required name=search_term_string",
+          },
+        }
+      : {}),
   };
   return <StructuredData data={data} />;
 }
 
-// 3. LocalBusiness Schema
 export function LocalBusinessSchema() {
+  const siteUrl = getSiteUrl();
+  const settings = useContactSettings();
   const data = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
-    "@id": "https://trulyroot.com/#localbusiness",
-    name: "Root Truly Natural Studio",
-    image: "https://trulyroot.com/assets/root-collection.jpg",
-    url: "https://trulyroot.com",
-    telephone: "+91-9999999999",
-    email: "contact@trulyroot.com",
+    name: COMPANY_DETAILS.legalName,
+    image: siteUrl ? `${siteUrl}${ASSETS.collection}` : ASSETS.collection,
+    ...(siteUrl ? { url: siteUrl } : {}),
+    ...(settings.phone ? { telephone: settings.phone } : {}),
+    email: settings.email || COMPANY_DETAILS.supportEmail,
     priceRange: "₹₹",
     address: {
       "@type": "PostalAddress",
-      streetAddress: "Saffron Fields, Dal Lake Path",
-      addressLocality: "Srinagar",
-      addressRegion: "Jammu & Kashmir",
-      postalCode: "190001",
+      streetAddress: settings.address || COMPANY_DETAILS.facilityAddress,
       addressCountry: "IN",
-    },
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: 34.0837,
-      longitude: 74.7973,
     },
   };
   return <StructuredData data={data} />;
 }
 
-// 4. Product Schema
 interface ProductSchemaProps {
   productSlug: string;
 }
@@ -99,117 +94,136 @@ export function ProductSchema({ productSlug }: ProductSchemaProps) {
   const prod = products.find((p) => p.slug === productSlug);
   if (!prod) return null;
 
+  const siteUrl = getSiteUrl();
+  const imageUrl = prod.image.startsWith("http")
+    ? prod.image
+    : `${siteUrl}${prod.image}`;
+
   const data = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: prod.name,
-    image: prod.image,
-    description: prod.short,
-    sku: `ROOT-${prod.slug.toUpperCase()}`,
-    mpn: `ROOT-${prod.slug.toUpperCase()}-MPN`,
+    image: imageUrl,
+    description: prod.short || prod.tagline,
+    sku: prod.sku || prod.slug,
     brand: {
       "@type": "Brand",
-      name: "Root Truly Natural",
+      name: COMPANY_DETAILS.legalName,
     },
     offers: {
       "@type": "Offer",
-      url: `https://trulyroot.com/product/${prod.slug}`,
+      url: siteUrl ? `${siteUrl}/product/${prod.slug}` : `/product/${prod.slug}`,
       priceCurrency: "INR",
       price: prod.price,
-      priceValidUntil: "2030-12-31",
+      availability:
+        prod.stock === undefined || prod.stock > 0
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock",
       itemCondition: "https://schema.org/NewCondition",
-      availability: "https://schema.org/InStock",
-      seller: {
-        "@type": "Organization",
-        name: "Root Truly Natural",
-      },
     },
   };
-
   return <StructuredData data={data} />;
 }
 
-// 5. Blog Schema
-export function BlogSchema() {
-  const posts = [
-    {
-      slug: "the-clay-from-rajasthan",
-      title: "The Clay from Rajasthan",
-      excerpt: "Where multani mitti comes from, and why it matters.",
-      date: "2025-05-15",
-    },
-    {
-      slug: "what-cold-pressed-means",
-      title: "What ‘Cold-Pressed’ Really Means",
-      excerpt: "A look at our pressing room — and why heat is the enemy.",
-      date: "2025-04-10",
-    },
-    {
-      slug: "monsoon-skin",
-      title: "Monsoon Skin",
-      excerpt: "The four ingredients we lean on when the rain arrives.",
-      date: "2025-03-20",
-    },
-  ];
-
+export function ArticleSchema({
+  headline,
+  description,
+  datePublished = "2026-06-01",
+  authorName = COMPANY_DETAILS.legalName,
+}: {
+  headline: string;
+  description: string;
+  datePublished?: string;
+  authorName?: string;
+}) {
+  const siteUrl = getSiteUrl();
   const data = {
     "@context": "https://schema.org",
-    "@type": "Blog",
-    name: "The Root Journal",
-    description: "Notes from the Root studio — ingredients, rituals, and seasonal care.",
+    "@type": "Article",
+    headline,
+    description,
+    image: siteUrl ? `${siteUrl}${ASSETS.collection}` : ASSETS.collection,
+    datePublished,
+    dateModified: new Date().toISOString().split("T")[0],
+    author: {
+      "@type": "Organization",
+      name: authorName,
+    },
     publisher: {
       "@type": "Organization",
-      name: "Root Truly Natural",
+      name: COMPANY_DETAILS.legalName,
       logo: {
         "@type": "ImageObject",
-        url: "https://trulyroot.com/assets/root-logo.png",
+        url: siteUrl ? `${siteUrl}${ASSETS.logo}` : ASSETS.logo,
       },
     },
-    blogPost: posts.map((post) => ({
-      "@type": "BlogPosting",
-      headline: post.title,
-      description: post.excerpt,
-      datePublished: post.date,
-      author: {
-        "@type": "Organization",
-        name: "Root Truly Natural",
-      },
-      url: `https://trulyroot.com/journal`,
-    })),
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": siteUrl ? `${siteUrl}/journal` : "/journal",
+    },
   };
-
   return <StructuredData data={data} />;
 }
 
-// 6. FAQPage Schema
-export function FAQPageSchema() {
-  const faqs = [
-    {
-      q: "Are your products 100% natural?",
-      a: "Yes. Every oil is cold-pressed, every clay is stone-ground, and every botanical is sun-dried. We do not use mineral oils, synthetic fragrances, sulphates, parabens, or chemical fillers of any kind.",
-    },
-    {
-      q: "What is the shelf life of the Glow Drops?",
-      a: "Our products contain active bio-botanicals without artificial preservatives. The Sincere Glow Drops have a shelf life of 6 months after opening. Always store away from direct sunlight.",
-    },
-    {
-      q: "Can I use the Glow Face Pack daily?",
-      a: "Because our clay is mineral-dense and powerful, we suggest keeping it as a slow, weekly ritual (1-2 times a week). This lets your skin absorb the minerals without stripping natural hydration.",
-    },
-  ];
+export function BlogSchema({
+  headline,
+  description,
+  datePublished = "2026-06-01",
+  authorName = COMPANY_DETAILS.legalName,
+}: {
+  headline?: string;
+  description?: string;
+  datePublished?: string;
+  authorName?: string;
+} = {}) {
+  return (
+    <ArticleSchema
+      headline={headline || "Root Botanical Journal"}
+      description={description || "Notes on cold-pressed skincare, small-batch rituals, and botanical craft."}
+      datePublished={datePublished}
+      authorName={authorName}
+    />
+  );
+}
 
-  const data = {
+export function FAQPageSchema() {
+  const faqData = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: faqs.map((faq) => ({
-      "@type": "Question",
-      name: faq.q,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: faq.a,
+    mainEntity: [
+      {
+        "@type": "Question",
+        name: "What makes Root products different?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "We make small batches by hand using cold-pressed and traditionally sourced ingredients. Nothing synthetic, no artificial fragrance or harsh chemicals.",
+        },
       },
-    })),
+      {
+        "@type": "Question",
+        name: "Are your formulations tested on animals?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Never. All Root Truly Natural skincare formulations are 100% cruelty-free.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Are they suitable for sensitive skin?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Yes — every formulation is screened for irritants, strictly pure, and free of synthetic fragrances.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "How long does shipping take?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "3–5 business days across India. International shipping is available upon custom request.",
+        },
+      },
+    ],
   };
-
-  return <StructuredData data={data} />;
+  return <StructuredData data={faqData} />;
 }

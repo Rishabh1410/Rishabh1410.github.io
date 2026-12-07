@@ -1,20 +1,31 @@
 import { Link } from "@tanstack/react-router";
 import { ASSETS } from "@/data/products";
 import { useContactSettings } from "@/hooks/useContactSettings";
+import { useHomepageMedia } from "@/hooks/useCmsData";
 
 export function SiteFooter() {
   const settings = useContactSettings();
+  const media = useHomepageMedia();
+  const brandName = settings.brandName || "Root";
 
   return (
     <footer className="bg-ink border-t border-hairline mt-32">
       <div className="mx-auto max-w-[1500px] px-6 lg:px-12 py-20">
         <div className="grid gap-14 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <img src={ASSETS.logo} alt="Root" className="h-12 w-auto mb-6" />
+            <img
+              src={media.logoUrl || ASSETS.logo}
+              alt={brandName}
+              className="h-16 w-auto mb-6 object-contain"
+            />
             <p className="font-display text-2xl text-bone leading-snug max-w-sm">
-              Pure. Gentle. Honest.
-              <br />
-              <span className="text-bone/55">Truly Natural.</span>
+              {settings.tagline || (
+                <>
+                  Pure. Gentle. Honest.
+                  <br />
+                  <span className="text-bone/55">Truly Natural.</span>
+                </>
+              )}
             </p>
             <p className="eyebrow mt-8">{settings.address}</p>
           </div>
@@ -27,6 +38,7 @@ export function SiteFooter() {
               { to: "/product/glow-drops", label: "Glow Drops" },
               { to: "/product/glow-face-pack", label: "Glow Face Pack" },
               { to: "/product/herbal-shampoo", label: "Herbal Shampoo" },
+              { to: "/product/herbal-hair-oil", label: "Herbal Hair Oil" },
             ]}
           />
           <FooterCol
@@ -61,7 +73,7 @@ export function SiteFooter() {
         <div className="hairline my-14" />
 
         <div className="flex flex-col md:flex-row gap-6 items-start md:items-center justify-between text-xs text-bone/50">
-          <p>© {new Date().getFullYear()} Root — Truly Natural. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {brandName} — Truly Natural. All rights reserved.</p>
           <div className="flex gap-6">
             <a
               href={settings.instagramUrl}

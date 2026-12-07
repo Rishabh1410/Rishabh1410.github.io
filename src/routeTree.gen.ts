@@ -33,6 +33,8 @@ import { Route as PoliciesProductCareRouteImport } from './routes/policies.produ
 import { Route as PoliciesPrivacyRouteImport } from './routes/policies.privacy'
 import { Route as PoliciesDisclaimerRouteImport } from './routes/policies.disclaimer'
 import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
+import { Route as ApiWhatsappOrderAlertRouteImport } from './routes/api.whatsapp-order-alert'
+import { Route as ApiOrderEmailAlertRouteImport } from './routes/api.order-email-alert'
 import { Route as AccountOrdersRouteImport } from './routes/account.orders'
 
 const WishlistRoute = WishlistRouteImport.update({
@@ -155,6 +157,16 @@ const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => CollectionsRoute,
 } as any)
+const ApiWhatsappOrderAlertRoute = ApiWhatsappOrderAlertRouteImport.update({
+  id: '/api/whatsapp-order-alert',
+  path: '/api/whatsapp-order-alert',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOrderEmailAlertRoute = ApiOrderEmailAlertRouteImport.update({
+  id: '/api/order-email-alert',
+  path: '/api/order-email-alert',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountOrdersRoute = AccountOrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
@@ -177,6 +189,8 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
+  '/api/order-email-alert': typeof ApiOrderEmailAlertRoute
+  '/api/whatsapp-order-alert': typeof ApiWhatsappOrderAlertRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/policies/disclaimer': typeof PoliciesDisclaimerRoute
   '/policies/privacy': typeof PoliciesPrivacyRoute
@@ -203,6 +217,8 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
+  '/api/order-email-alert': typeof ApiOrderEmailAlertRoute
+  '/api/whatsapp-order-alert': typeof ApiWhatsappOrderAlertRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/policies/disclaimer': typeof PoliciesDisclaimerRoute
   '/policies/privacy': typeof PoliciesPrivacyRoute
@@ -231,6 +247,8 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/wishlist': typeof WishlistRoute
   '/account/orders': typeof AccountOrdersRoute
+  '/api/order-email-alert': typeof ApiOrderEmailAlertRoute
+  '/api/whatsapp-order-alert': typeof ApiWhatsappOrderAlertRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/policies/disclaimer': typeof PoliciesDisclaimerRoute
   '/policies/privacy': typeof PoliciesPrivacyRoute
@@ -260,6 +278,8 @@ export interface FileRouteTypes {
     | '/shop'
     | '/wishlist'
     | '/account/orders'
+    | '/api/order-email-alert'
+    | '/api/whatsapp-order-alert'
     | '/collections/$slug'
     | '/policies/disclaimer'
     | '/policies/privacy'
@@ -286,6 +306,8 @@ export interface FileRouteTypes {
     | '/shop'
     | '/wishlist'
     | '/account/orders'
+    | '/api/order-email-alert'
+    | '/api/whatsapp-order-alert'
     | '/collections/$slug'
     | '/policies/disclaimer'
     | '/policies/privacy'
@@ -313,6 +335,8 @@ export interface FileRouteTypes {
     | '/shop'
     | '/wishlist'
     | '/account/orders'
+    | '/api/order-email-alert'
+    | '/api/whatsapp-order-alert'
     | '/collections/$slug'
     | '/policies/disclaimer'
     | '/policies/privacy'
@@ -340,6 +364,8 @@ export interface RootRouteChildren {
   SearchRoute: typeof SearchRoute
   ShopRoute: typeof ShopRoute
   WishlistRoute: typeof WishlistRoute
+  ApiOrderEmailAlertRoute: typeof ApiOrderEmailAlertRoute
+  ApiWhatsappOrderAlertRoute: typeof ApiWhatsappOrderAlertRoute
   ProductSlugRoute: typeof ProductSlugRoute
 }
 
@@ -513,6 +539,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CollectionsSlugRouteImport
       parentRoute: typeof CollectionsRoute
     }
+    '/api/whatsapp-order-alert': {
+      id: '/api/whatsapp-order-alert'
+      path: '/api/whatsapp-order-alert'
+      fullPath: '/api/whatsapp-order-alert'
+      preLoaderRoute: typeof ApiWhatsappOrderAlertRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/order-email-alert': {
+      id: '/api/order-email-alert'
+      path: '/api/order-email-alert'
+      fullPath: '/api/order-email-alert'
+      preLoaderRoute: typeof ApiOrderEmailAlertRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/orders': {
       id: '/account/orders'
       path: '/orders'
@@ -587,6 +627,8 @@ const rootRouteChildren: RootRouteChildren = {
   SearchRoute: SearchRoute,
   ShopRoute: ShopRoute,
   WishlistRoute: WishlistRoute,
+  ApiOrderEmailAlertRoute: ApiOrderEmailAlertRoute,
+  ApiWhatsappOrderAlertRoute: ApiWhatsappOrderAlertRoute,
   ProductSlugRoute: ProductSlugRoute,
 }
 export const routeTree = rootRouteImport

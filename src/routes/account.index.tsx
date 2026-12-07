@@ -5,6 +5,7 @@ import { authService } from "@/services/authService";
 import { Button } from "@/components/site/Button";
 import { lazy, Suspense } from "react";
 import { AuthForms } from "@/components/auth/AuthForms";
+import { ProfileDetailsCard } from "@/components/account/ProfileDetailsCard";
 
 const AdminDashboard = lazy(() =>
   import("@/components/admin/AdminDashboard").then((m) => ({ default: m.AdminDashboard })),
@@ -101,6 +102,9 @@ function Overview() {
             <span className="text-bone font-medium">{formattedDate}</span>
           </div>
         </div>
+
+        {/* Profile & Saved Addresses Editor (Synced to Supabase) */}
+        <ProfileDetailsCard user={user} />
 
         {/* Admin Dashboard Actions (Role Based Access Control) */}
         {user.role === "admin" && (

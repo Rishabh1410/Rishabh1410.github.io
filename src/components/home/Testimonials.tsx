@@ -1,20 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Reveal } from "@/components/site/Reveal";
 import { testimonials as defaultTestimonials } from "@/data/products";
-import { adminService } from "@/services/adminService";
+import { useTestimonials, useHomepageCopy } from "@/hooks/useCmsData";
 
 export function Testimonials() {
   const [i, setI] = useState(0);
-  const [list, setList] = useState(defaultTestimonials);
-
-  useEffect(() => {
-    const published = adminService.getTestimonials().filter((t) => t.isPublished);
-    if (published.length > 0) {
-      setList(published);
-    }
-  }, []);
-
-  const t = list[i] || list[0];
+  const synced = useTestimonials();
+  const copy = useHomepageCopy();
+  const list = synced.length > 0 ? synced : defaultTestimonials;
+  const safeIndex = list.length > 0 ? i % list.length : 0;
+  const t = list[safeIndex] || list[0];
 
   if (!t) return null;
 
@@ -22,7 +17,7 @@ export function Testimonials() {
     <section className="bg-warm text-ink py-28 lg:py-40">
       <div className="mx-auto max-w-4xl px-6 text-center">
         <Reveal>
-          <p className="eyebrow text-ink/55 mb-10">Said quietly</p>
+          <p className="eyebrow text-ink/55 mb-10">{copy.testimonialsEyebrow}</p>
         </Reveal>
         <Reveal delay={100}>
           <blockquote
@@ -44,7 +39,7 @@ export function Testimonials() {
               type="button"
               aria-label={`Testimonial ${idx + 1}`}
               onClick={() => setI(idx)}
-              className={`h-px transition-all duration-500 ${idx === i ? "w-12 bg-ink" : "w-6 bg-ink/30"}`}
+              className={`h-px transition-all duration-500 ${idx === safeIndex ? "w-12 bg-ink" : "w-6 bg-ink/30"}`}
             />
           ))}
         </div>

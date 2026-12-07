@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { ADMIN_EMAIL } from "@/lib/constants";
 import { SupabaseSession } from "@/types";
 
 // Safe Environment Variable Retrieval
@@ -89,7 +90,7 @@ const mockSupabase = {
     }) => {
       console.warn("[Supabase Mock] signUp called for email:", email);
       const cleanEmail = (email || "").trim().toLowerCase();
-      const isAdmin = cleanEmail === "admin@trulyroot.com" || cleanEmail.includes("admin");
+      const isAdmin = cleanEmail === ADMIN_EMAIL;
       const fullName =
         options?.data?.full_name || (isAdmin ? "Root Administrator" : cleanEmail.split("@")[0]);
 
@@ -115,7 +116,7 @@ const mockSupabase = {
     signInWithPassword: async ({ email }: { email: string; password?: string }) => {
       console.warn("[Supabase Mock] signInWithPassword called for email:", email);
       const cleanEmail = (email || "").trim().toLowerCase();
-      const isAdmin = cleanEmail === "admin@trulyroot.com" || cleanEmail.includes("admin");
+      const isAdmin = cleanEmail === ADMIN_EMAIL;
       const existing = getStoredMockSession();
       const isSameUser = existing?.user?.email?.toLowerCase() === cleanEmail;
       const fullName =
@@ -172,7 +173,7 @@ const mockSupabase = {
       };
       saveStoredMockSession(session);
       notifyMockAuthListeners("SIGNED_IN", session);
-      return { data: { provider, url: `${window.location.origin}/account` }, error: null };
+      return { data: { provider, url: undefined }, error: null };
     },
     resetPasswordForEmail: async (email: string, options?: { redirectTo?: string }) => {
       console.warn(
@@ -274,14 +275,15 @@ const mockSupabase = {
       },
       delete: () => chain,
       eq: () => chain,
+      ilike: () => chain,
+      is: () => chain,
       order: () => chain,
+      maybeSingle: () => chain.single(),
       single: () => {
         const session = getStoredMockSession();
         if (table === "profiles" && session?.user) {
           const userEmail = session.user.email || "";
-          const isAdmin =
-            userEmail.toLowerCase() === "admin@trulyroot.com" ||
-            userEmail.toLowerCase().includes("admin");
+          const isAdmin = userEmail.toLowerCase() === ADMIN_EMAIL;
           return Promise.resolve({
             data: {
               id: session.user.id,
@@ -290,6 +292,7 @@ const mockSupabase = {
                 session.user.user_metadata?.full_name ||
                 (isAdmin ? "Root Administrator" : userEmail.split("@")[0]),
               role: isAdmin ? "admin" : "customer",
+              created_at: session.user.created_at || new Date().toISOString(),
             },
             error: null,
           });
@@ -302,6 +305,10 @@ const mockSupabase = {
       },
     };
     return chain;
+  },
+  rpc: async (fnName: string, params?: Record<string, unknown>) => {
+    console.warn(`[Supabase Mock] Calling RPC "${fnName}" with params:`, params);
+    return { data: null, error: null };
   },
   storage: {
     from: (bucket: string) => {
@@ -327,9 +334,26 @@ const mockSupabase = {
 // Live or Mock Client selection
 let supabaseClient: SupabaseClient | typeof mockSupabase;
 
+const GLOBAL_SUPABASE_KEY = "__root_supabase_client__";
+
 if (isConfigured) {
   try {
-    supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
+    const isBrowser = typeof window !== "undefined";
+    const g = globalThis as Record<string, unknown>;
+    if (isBrowser && g[GLOBAL_SUPABASE_KEY]) {
+      supabaseClient = g[GLOBAL_SUPABASE_KEY] as SupabaseClient;
+    } else {
+      supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          detectSessionInUrl: isBrowser,
+          persistSession: isBrowser,
+          autoRefreshToken: isBrowser,
+        },
+      });
+      if (isBrowser) {
+        g[GLOBAL_SUPABASE_KEY] = supabaseClient;
+      }
+    }
   } catch (error) {
     console.error("Failed to initialize Live Supabase client. Falling back to mock client.", error);
     supabaseClient = mockSupabase;
@@ -339,6 +363,44 @@ if (isConfigured) {
     "Supabase credentials (SUPABASE_URL, SUPABASE_ANON_KEY) are missing or set as placeholders. Using Mock Supabase Client.",
   );
   supabaseClient = mockSupabase;
+}
+
+export const MEDIA_BUCKET = "root-media";
+const MAX_MEDIA_UPLOAD_BYTES = 48 * 1024 * 1024; // Supabase free tier caps objects at 50 MB
+
+/**
+ * Upload an image or short (<48MB) MP4/WebM video asset to Supabase Storage bucket `root-media`.
+ * Returns the public URL when successful, or `null` if unconfigured/unavailable/oversized.
+ */
+export async function uploadMediaToStorage(
+  file: File | null | undefined,
+  folder = "products",
+): Promise<string | null> {
+  if (!file || !isConfigured || typeof window === "undefined") return null;
+  if (file.size <= 0 || file.size > MAX_MEDIA_UPLOAD_BYTES) return null;
+  try {
+    const safeExt = (file.name.split(".").pop() || "jpg").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8);
+    const baseName = file.name
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-zA-Z0-9_-]/g, "-")
+      .slice(0, 40);
+    const objectPath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${baseName || "asset"}.${safeExt || "jpg"}`;
+
+    const { data, error } = await supabase.storage.from(MEDIA_BUCKET).upload(objectPath, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: file.type || undefined,
+    });
+
+    if (error || !data?.path) {
+      return null;
+    }
+
+    const { data: pub } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(data.path);
+    return pub?.publicUrl || null;
+  } catch {
+    return null;
+  }
 }
 
 export const supabase = supabaseClient;

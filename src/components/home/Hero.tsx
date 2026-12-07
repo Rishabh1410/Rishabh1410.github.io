@@ -1,17 +1,13 @@
-import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { ASSETS } from "@/data/products";
 import { Reveal } from "@/components/site/Reveal";
 import { LinkButton } from "@/components/site/Button";
-import { HomepageMedia } from "@/types";
-import { adminService, DEFAULT_HOMEPAGE_MEDIA } from "@/services/adminService";
+import { useHomepageCopy, useHomepageMedia } from "@/hooks/useCmsData";
+import { SmartVideoPlayer } from "@/components/site/SmartVideoPlayer";
 
 export function Hero() {
-  const [media, setMedia] = useState<HomepageMedia>(DEFAULT_HOMEPAGE_MEDIA);
-
-  useEffect(() => {
-    setMedia(adminService.getHomepageMedia());
-  }, []);
+  const media = useHomepageMedia();
+  const copy = useHomepageCopy();
 
   return (
     <section className="relative min-h-[100svh] bg-warm overflow-hidden flex items-end pt-32 pb-16 lg:pb-24">
@@ -22,33 +18,32 @@ export function Hero() {
       <div className="relative z-10 mx-auto max-w-[1500px] w-full px-6 lg:px-12 grid lg:grid-cols-12 gap-10 items-end">
         <div className="lg:col-span-6 order-2 lg:order-1">
           <Reveal>
-            <p className="eyebrow text-ink/55 mb-8">Est. India · Truly Natural</p>
+            <p className="eyebrow text-ink/55 mb-8">{copy.heroEyebrow}</p>
           </Reveal>
           <Reveal delay={120}>
             <h1 className="font-display text-ink text-[18vw] sm:text-[14vw] lg:text-[9.5vw] leading-[0.92] tracking-[-0.02em]">
-              Pure.
+              {copy.heroTitleLine1}
               <br />
-              Gentle.
+              {copy.heroTitleLine2}
               <br />
-              <em className="not-italic text-emerald font-display">Honest.</em>
+              <em className="not-italic text-emerald font-display">{copy.heroTitleAccent}</em>
             </h1>
           </Reveal>
           <Reveal delay={300}>
             <p className="mt-10 max-w-md text-ink/70 text-lg leading-relaxed">
-              Skincare returned to its roots. Cold-pressed, stone-ground and slowly infused — made
-              by hand, in small batches.
+              {copy.heroSubtitle}
             </p>
           </Reveal>
           <Reveal delay={420}>
             <div className="mt-10 flex flex-wrap gap-3">
               <LinkButton to="/shop" variant="warm">
-                Shop the Collection
+                {copy.heroPrimaryCta}
               </LinkButton>
               <Link
                 to="/about"
                 className="link-underline text-ink text-[11px] tracking-[0.24em] uppercase self-center px-4"
               >
-                Discover our story →
+                {copy.heroSecondaryCta}
               </Link>
             </div>
           </Reveal>
@@ -57,24 +52,26 @@ export function Hero() {
         <div className="lg:col-span-6 order-1 lg:order-2 relative">
           <Reveal delay={200}>
             <div className="relative w-full overflow-hidden bg-charcoal">
-              {media.heroType === "video" ? (
-                <video
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  poster={media.heroPosterUrl || ASSETS.collection}
-                  className="w-full h-auto transition-transform duration-[2000ms] scale-[1.02] hover:scale-[1.05]"
-                >
-                  <source src={media.heroUrl} type="video/mp4" />
-                </video>
+              {media.heroType === "video" && media.heroUrl ? (
+                <div className="aspect-[4/5] sm:aspect-[16/11] w-full overflow-hidden">
+                  <SmartVideoPlayer
+                    src={media.heroUrl}
+                    poster={media.heroPosterUrl || ASSETS.collection}
+                    title={media.heroTitle || "Root Hero Film"}
+                    autoplay
+                    muted
+                    loop
+                    controls={false}
+                    className="w-full h-full object-cover transition-transform duration-[2000ms] scale-[1.02] hover:scale-[1.05]"
+                  />
+                </div>
               ) : (
                 <img
-                  src={media.heroUrl || ASSETS.glowFacePack}
-                  alt="Root Glow Face Pack"
+                  src={media.heroUrl || ASSETS.collection}
+                  alt={media.heroTitle || "Root — Truly Natural Botanical Skincare Collection"}
                   fetchPriority="high"
                   decoding="async"
-                  className="w-full h-auto transition-transform duration-[2000ms] scale-[1.02] hover:scale-[1.05]"
+                  className="w-full h-auto aspect-[3/2] object-cover object-right transition-transform duration-[2000ms] scale-[1.01] hover:scale-[1.04]"
                 />
               )}
             </div>

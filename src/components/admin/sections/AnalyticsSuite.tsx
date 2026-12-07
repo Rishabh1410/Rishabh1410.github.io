@@ -69,7 +69,7 @@ export function AnalyticsSuite() {
       const pList = await shopService.getProducts();
       setProducts(pList);
 
-      const oList = await orderRepository.getOrdersByUserId(null);
+      const oList = await orderRepository.getAllOrders();
       setOrders(oList);
 
       const uList = adminService.getUsers();
@@ -192,7 +192,7 @@ export function AnalyticsSuite() {
 
     const productRanking = products
       .map((p) => {
-        const sold = salesMap[p.slug] || Math.floor(Math.random() * 20) + 10; // realistic mock fallback
+        const sold = salesMap[p.slug] || 0;
         return {
           name: p.name,
           slug: p.slug,

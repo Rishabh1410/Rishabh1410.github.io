@@ -1,257 +1,290 @@
-import { useState, useEffect, useMemo } from "react";
-import { UserProfile } from "@/types";
+import { useState, useEffect } from "react";
 import { adminService } from "@/services/adminService";
-import { useAuth } from "@/hooks/useAuth";
-import { Shield, User, Search, Check, X, Key, ShieldAlert, UserPlus, Lock } from "lucide-react";
+import { AdminPermissionEntry } from "@/types";
+import { ADMIN_EMAIL } from "@/lib/constants";
 import { showToast } from "@/lib/toast";
-import { SecurityLogger } from "@/lib/security";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  ShieldAlert,
+  ShieldCheck,
+  UserPlus,
+  Lock,
+  Loader2,
+  Trash2,
+  CheckCircle2,
+  Ban,
+} from "lucide-react";
 
+/** Strict Manual Admin Allowlist — displays ONLY permanent owner & explicitly granted admin emails. */
 export function RolePermissionsManager() {
   const { user: currentUser } = useAuth();
-  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [entries, setEntries] = useState<AdminPermissionEntry[]>([]);
+  const [newEmail, setNewEmail] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [busyEmail, setBusyEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Search filter
-  const [search, setSearch] = useState("");
-
-  const loadUsers = () => {
+  const loadPermissions = async () => {
     setLoading(true);
-    setUsers(adminService.getUsers());
+    setEntries(adminService.getAdminPermissions());
+    const fetched = await adminService.fetchAdminPermissions();
+    setEntries(fetched);
     setLoading(false);
   };
 
   useEffect(() => {
-    loadUsers();
+    loadPermissions();
   }, []);
 
-  const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
-      const emailMatch = u.email.toLowerCase().includes(search.toLowerCase());
-      const nameMatch = (u.fullName || "").toLowerCase().includes(search.toLowerCase());
-      return emailMatch || nameMatch;
-    });
-  }, [users, search]);
+  const handleAddEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEmail.trim()) return;
+    setSubmitting(true);
+    try {
+      const { entry, error } = await adminService.addAdminPermission(
+        newEmail,
+        currentUser?.email || ADMIN_EMAIL,
+      );
+      if (error || !entry) {
+        showToast.error("Could Not Add Email", error || "Unable to grant admin permission.");
+        return;
+      }
+      showToast.success(
+        "Admin Permission Granted",
+        `${entry.email} can now access /admin automatically via Google Sign-In.`,
+      );
+      setNewEmail("");
+      setEntries(adminService.getAdminPermissions());
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-  const handleToggleRole = (user: UserProfile) => {
-    if (user.id === "usr-admin" || user.email === currentUser?.email) {
+  const handleToggleStatus = async (entry: AdminPermissionEntry) => {
+    if (entry.isOwner || entry.email === ADMIN_EMAIL) {
       showToast.error(
-        "Security Restriction",
-        "You cannot demote yourself or the root administrator account.",
+        "Protected Account",
+        `${ADMIN_EMAIL} is permanent Owner Admin and cannot be revoked.`,
       );
       return;
     }
 
-    const nextRole = user.role === "admin" ? "customer" : "admin";
-    const updated = adminService.updateUserRole(user.id, nextRole);
-    if (updated) {
-      // Compliance Audit Trail & Security Alerts
-      if (currentUser) {
-        SecurityLogger.logAuditEvent(
-          {
-            id: currentUser.id,
-            email: currentUser.email,
-            fullName: currentUser.fullName || "Admin",
-            role: "admin",
-          },
-          "ROLE_CHANGE",
-          `User [${user.email}]`,
-          user.role,
-          nextRole,
-        );
-        SecurityLogger.logSecurityEvent(
-          "ROLE_PRIVILEGE_MODIFIED",
-          `Administrator ${currentUser.email} updated role of ${user.email} from ${(user.role || "customer").toUpperCase()} to ${nextRole.toUpperCase()}`,
-          "WARNING",
-        );
-      }
-
-      showToast.success(
-        "Privileges Modified",
-        `User ${user.email} role has been updated to ${nextRole.toUpperCase()}.`,
+    const nextRole: "admin" | "revoked" = entry.role === "admin" ? "revoked" : "admin";
+    setBusyEmail(entry.email);
+    try {
+      const { entry: updated, error } = await adminService.setAdminPermissionRole(
+        entry.email,
+        nextRole,
       );
-      loadUsers();
-    } else {
-      showToast.error("Operation Failed", "Could not synchronize role settings.");
+      if (error || !updated) {
+        showToast.error("Permission Update Failed", error || "Could not update permission.");
+        return;
+      }
+      showToast.success(
+        nextRole === "admin" ? "Admin Access Enabled" : "Admin Access Revoked",
+        `${entry.email} is now marked as ${nextRole}.`,
+      );
+      setEntries(adminService.getAdminPermissions());
+    } finally {
+      setBusyEmail(null);
     }
   };
 
+  const handleDeleteEmail = async (entry: AdminPermissionEntry) => {
+    if (entry.isOwner || entry.email === ADMIN_EMAIL) {
+      showToast.error(
+        "Protected Account",
+        `${ADMIN_EMAIL} is permanent Owner Admin and cannot be deleted.`,
+      );
+      return;
+    }
+
+    if (!window.confirm(`Remove ${entry.email} completely from the Admin permission list?`)) {
+      return;
+    }
+
+    setBusyEmail(entry.email);
+    try {
+      const { ok, error } = await adminService.deleteAdminPermission(entry.email);
+      if (!ok) {
+        showToast.error("Delete Failed", error || "Could not remove email.");
+        return;
+      }
+      showToast.success("Email Removed", `${entry.email} removed from Admin permissions.`);
+      setEntries(adminService.getAdminPermissions());
+    } finally {
+      setBusyEmail(null);
+    }
+  };
+
+  const activeAdmins = entries.filter((e) => e.role === "admin").length;
+
   return (
-    <div className="space-y-6 animate-fade-in text-xs text-bone">
-      {/* Header */}
-      <div className="flex justify-between items-center border-b border-hairline pb-4">
-        <div>
-          <h3 className="font-display text-xl text-bone">
-            Administrative Role & Permissions Ledger
-          </h3>
-          <p className="text-[10px] text-bone/45 tracking-wider mt-1 uppercase font-mono">
-            Control platform role-based access control (RBAC) and credentials
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Side: Users list */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-bone/40 w-3.5 h-3.5" />
-            <input
-              type="text"
-              placeholder="Filter platform accounts by name, email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-charcoal/40 border border-hairline focus:border-emerald outline-none py-2.5 pl-10 pr-4 text-bone font-mono"
-            />
+    <div className="space-y-6 animate-fade-in">
+      {/* Header banner */}
+      <div className="bg-charcoal/40 border border-emerald/30 p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-display text-2xl text-bone flex items-center gap-2">
+              <ShieldAlert className="w-5 h-5 text-emerald" />
+              Admin Permission Allowlist
+            </h2>
+            <p className="text-xs text-bone/60">
+              Only <span className="font-mono text-emerald">{ADMIN_EMAIL}</span> (Permanent Owner)
+              and emails added manually below can access the Admin console. Customer accounts are
+              excluded from this list.
+            </p>
           </div>
-
-          <div className="border border-hairline bg-charcoal/20">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-hairline text-bone/45 text-[9px] tracking-wider uppercase bg-charcoal/45">
-                    <th className="p-4">Customer identity</th>
-                    <th className="p-4 text-center">Admin access</th>
-                    <th className="p-4 text-right">Commit role</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {filteredUsers.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="p-6 text-center text-bone/45">
-                        No user credentials found.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredUsers.map((u) => {
-                      const isRoot = u.id === "usr-admin";
-                      const isCurrent = u.email === currentUser?.email;
-                      return (
-                        <tr key={u.id} className="hover:bg-bone/[0.01]">
-                          <td className="p-4">
-                            <p className="font-semibold text-bone flex items-center gap-1.5">
-                              {u.fullName || "Unspecified Profile"}
-                              {isCurrent && (
-                                <span className="text-[8px] bg-emerald/10 border border-emerald/25 text-emerald px-1 font-sans uppercase font-bold">
-                                  Current Session
-                                </span>
-                              )}
-                            </p>
-                            <p className="text-[10px] text-bone/45 font-mono">{u.email}</p>
-                          </td>
-                          <td className="p-4 text-center">
-                            {u.role === "admin" ? (
-                              <span className="inline-flex items-center gap-1 text-emerald font-mono text-[10px] font-bold">
-                                <Shield className="w-3.5 h-3.5" /> AUTHORIZED
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-bone/35 font-mono text-[10px]">
-                                <User className="w-3.5 h-3.5" /> CUSTOMER
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-4 text-right">
-                            {isRoot ? (
-                              <span className="text-[9px] tracking-wider text-bone/40 uppercase font-mono pr-2 flex items-center justify-end gap-1 select-none">
-                                <Lock className="w-3 h-3" /> Root Owner
-                              </span>
-                            ) : (
-                              <button
-                                onClick={() => handleToggleRole(u)}
-                                className={`px-3 py-1.5 border text-[9px] tracking-wider uppercase transition-colors ${
-                                  u.role === "admin"
-                                    ? "bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20"
-                                    : "bg-emerald/10 border-emerald/30 text-emerald hover:bg-emerald/20"
-                                }`}
-                              >
-                                {u.role === "admin" ? "Revoke Admin" : "Grant Admin"}
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Side: Permission Matrix */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="border border-hairline bg-charcoal/30 p-6 space-y-6">
-            <h4 className="font-display text-base text-bone border-b border-hairline pb-3 flex items-center gap-1.5">
-              <Key className="w-4 h-4 text-emerald" /> Role Privilege Matrix
-            </h4>
-
-            {/* Admin matrix */}
-            <div className="space-y-3">
-              <p className="font-semibold text-bone flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald"></span>
-                Administrative Tier Roles (Admin)
-              </p>
-              <ul className="space-y-2 text-[11px] text-bone/70 list-inside pl-3">
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald shrink-0" /> Full inventory database
-                  write access
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald shrink-0" /> Order status settlement
-                  and tracking updates
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald shrink-0" /> Manage coupons &
-                  promotional campaigns
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald shrink-0" /> Reply to contact inquiries
-                  & mark mail read
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald shrink-0" /> Edit testimonials,
-                  Instagram tiles & Featured Reel
-                </li>
-              </ul>
-            </div>
-
-            {/* Customer matrix */}
-            <div className="space-y-3 border-t border-hairline pt-4">
-              <p className="font-semibold text-bone/55 flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-bone/35"></span>
-                Standard Customer Tier Roles (Customer)
-              </p>
-              <ul className="space-y-2 text-[11px] text-bone/50 list-inside pl-3">
-                <li className="flex items-center gap-2">
-                  <X className="w-3.5 h-3.5 text-red-500/60 shrink-0" /> No database write access
-                  (Read Only catalogs)
-                </li>
-                <li className="flex items-center gap-2">
-                  <X className="w-3.5 h-3.5 text-red-500/60 shrink-0" /> Can only view own personal
-                  orders
-                </li>
-                <li className="flex items-center gap-2">
-                  <X className="w-3.5 h-3.5 text-red-500/60 shrink-0" /> Coupons applied
-                  automatically only on cart totals
-                </li>
-                <li className="flex items-center gap-2">
-                  <X className="w-3.5 h-3.5 text-red-500/60 shrink-0" /> Restricted from viewing
-                  contact submissions or subscriber list
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="border border-emerald/20 bg-emerald/[0.02] p-6 space-y-3">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-emerald" />
-              <p className="eyebrow text-emerald">Critical Security Directive</p>
-            </div>
-            <p className="text-[11px] text-bone/60 leading-relaxed">
-              Toggling user status affects active sessions instantly. Demotions clear token
-              clearance logs immediately on next server asset handshake. Make sure granted entities
-              are trusted skincare collaborators.
+          <div className="text-right">
+            <p className="eyebrow text-bone/50 text-[10px]">Authorized Admins</p>
+            <p className="font-display text-2xl text-emerald">
+              {activeAdmins} / {entries.length}
             </p>
           </div>
         </div>
+
+        {/* Manual Email Add & Grant Form */}
+        <form
+          onSubmit={handleAddEmail}
+          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2 border-t border-hairline"
+        >
+          <div className="relative flex-1">
+            <UserPlus className="w-4 h-4 text-emerald absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="email"
+              required
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="Enter team member Gmail to grant Admin access (e.g. partner@gmail.com)"
+              className="w-full pl-9 pr-4 py-2.5 bg-ink border border-hairline text-bone text-xs font-mono placeholder:text-bone/35 focus:border-emerald outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={submitting || !newEmail.trim()}
+            className="px-5 py-2.5 bg-emerald hover:bg-forest disabled:opacity-50 text-bone text-[10px] tracking-widest uppercase font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            {submitting ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <ShieldCheck className="w-3.5 h-3.5" />
+            )}
+            Add & Grant Admin
+          </button>
+        </form>
+      </div>
+
+      {/* Authorized Email List Table */}
+      <div className="bg-charcoal/40 border border-hairline overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-hairline text-[10px] tracking-widest uppercase text-bone/50 bg-ink/40">
+                <th className="py-3.5 px-6 font-medium">Authorized Gmail / Email</th>
+                <th className="py-3.5 px-6 font-medium">Added By</th>
+                <th className="py-3.5 px-6 font-medium">Added Date</th>
+                <th className="py-3.5 px-6 font-medium">Status</th>
+                <th className="py-3.5 px-6 font-medium text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline text-xs">
+              {loading && entries.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-bone/50">
+                    Loading authorized emails...
+                  </td>
+                </tr>
+              ) : (
+                entries.map((entry) => {
+                  const isOwner = Boolean(entry.isOwner || entry.email === ADMIN_EMAIL);
+                  const isActiveAdmin = entry.role === "admin";
+                  const isBusy = busyEmail === entry.email;
+
+                  return (
+                    <tr key={entry.email} className="hover:bg-bone/5 transition-colors">
+                      <td className="py-4 px-6 font-mono text-bone">
+                        <div className="flex items-center gap-2">
+                          <span>{entry.email}</span>
+                          {isOwner && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] uppercase tracking-widest font-semibold bg-emerald/15 text-emerald border border-emerald/30">
+                              <Lock className="w-2.5 h-2.5" /> Owner
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-4 px-6 font-mono text-bone/60">
+                        {entry.addedBy || ADMIN_EMAIL}
+                      </td>
+                      <td className="py-4 px-6 font-mono text-bone/55">
+                        {new Date(entry.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-4 px-6">
+                        {isOwner ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[9px] uppercase tracking-widest font-semibold border bg-emerald/20 text-emerald border-emerald/30">
+                            <CheckCircle2 className="w-3 h-3" /> Permanent Admin
+                          </span>
+                        ) : isActiveAdmin ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[9px] uppercase tracking-widest font-semibold border bg-emerald/20 text-emerald border-emerald/30">
+                            <ShieldCheck className="w-3 h-3" /> Active Admin
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[9px] uppercase tracking-widest font-semibold border bg-red-950/40 text-red-300 border-red-700/40">
+                            <Ban className="w-3 h-3" /> Revoked
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-4 px-6 text-right">
+                        {isOwner ? (
+                          <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-widest text-bone/45 font-mono">
+                            <Lock className="w-3 h-3" /> Protected
+                          </span>
+                        ) : (
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleToggleStatus(entry)}
+                              className={`px-3 py-1.5 border text-[9px] tracking-widest uppercase transition-colors cursor-pointer disabled:opacity-50 ${
+                                isActiveAdmin
+                                  ? "border-yellow-700/40 text-yellow-300 hover:bg-yellow-950/30"
+                                  : "border-emerald/40 text-emerald hover:bg-emerald/15"
+                              }`}
+                            >
+                              {isActiveAdmin ? "Revoke Access" : "Grant Admin"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleDeleteEmail(entry)}
+                              title={`Delete ${entry.email} from Admin list`}
+                              aria-label={`Delete ${entry.email}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-red-800/50 text-red-400 hover:bg-red-950/40 text-[9px] tracking-widest uppercase transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3 h-3" /> Delete
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Security Enforcement Summary */}
+      <div className="bg-ink/60 border border-hairline p-5 text-[11px] text-bone/65 leading-relaxed space-y-1">
+        <p className="font-semibold text-bone uppercase tracking-wider text-[10px]">
+          Database-Enforced Security Rules Active
+        </p>
+        <p>
+          • Customers cannot promote themselves to Admin: database <span className="font-mono text-emerald">profiles.role</span> updates from non-admin sessions are blocked by Postgres triggers.
+        </p>
+        <p>
+          • Deleting an email here immediately revokes its <span className="font-mono text-emerald">admin</span> role in Supabase and removes it from future Google Sign-In auto-promotion.
+        </p>
       </div>
     </div>
   );

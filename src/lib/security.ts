@@ -3,7 +3,16 @@
  * Centralized suite for JWT Validation, CSRF, XSS, Rate Limiting, Validation, and Auditing.
  */
 
-import { z } from "zod";
+import * as zodModule from "zod";
+import { supabase, isConfigured } from "@/lib/supabase";
+
+const z = (
+  "object" in zodModule && typeof zodModule.object === "function"
+    ? zodModule
+    : (zodModule as unknown as { z?: typeof zodModule; default?: typeof zodModule }).z ||
+      (zodModule as unknown as { default?: typeof zodModule }).default ||
+      zodModule
+) as typeof zodModule;
 
 // =========================================================================
 // 1. XSS (CROSS-SITE SCRIPTING) MITIGATION
@@ -431,7 +440,54 @@ export const SecurityLogger = {
       }
     }
 
+    if (isConfigured) {
+      Promise.resolve(
+        supabase.from("audit_logs").insert({
+          actor_id: /^[0-9a-f-]{36}$/i.test(actor?.id || "") ? actor.id : null,
+          actor_email: actor?.email || "guest",
+          actor_name: actor?.fullName || "Guest",
+          actor_role: actor?.role || "customer",
+          action,
+          target,
+          original_state: originalState ?? null,
+          new_state: newState ?? null,
+        }),
+      ).catch(() => {
+        // Non-blocking audit persistence
+      });
+    }
+
     return log;
+  },
+
+  async fetchRemoteAuditTrail(): Promise<AuditTrailLog[]> {
+    const local = this.getAuditTrail();
+    if (!isConfigured) return local;
+    try {
+      const { data, error } = await supabase
+        .from("audit_logs")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (!error && Array.isArray(data) && data.length > 0) {
+        return (data as Record<string, unknown>[]).map((row) => ({
+          id: String(row.id || ""),
+          timestamp: String(row.created_at || new Date().toISOString()),
+          actor: {
+            id: String(row.actor_id || ""),
+            email: String(row.actor_email || ""),
+            fullName: String(row.actor_name || ""),
+            role: String(row.actor_role || "customer"),
+          },
+          action: String(row.action || ""),
+          target: String(row.target || ""),
+          originalState: row.original_state ? String(row.original_state) : undefined,
+          newState: row.new_state ? String(row.new_state) : undefined,
+        }));
+      }
+    } catch {
+      // Fallback to local audit cache
+    }
+    return local;
   },
 
   getAuditTrail(): AuditTrailLog[] {

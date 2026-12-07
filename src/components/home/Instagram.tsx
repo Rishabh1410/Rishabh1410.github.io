@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
 import { Reveal } from "@/components/site/Reveal";
 import { ASSETS } from "@/data/products";
-import { adminService } from "@/services/adminService";
+import { InstagramTile } from "@/types";
+import { useHomepageCopy, useInstagramConfig, useInstagramTiles } from "@/hooks/useCmsData";
+import { useContactSettings } from "@/hooks/useContactSettings";
 
-const DEFAULT_INSTAGRAM_TILES = [
+const DEFAULT_INSTAGRAM_TILES: InstagramTile[] = [
   { id: "1", imageUrl: ASSETS.glowFacePack, linkUrl: "https://instagram.com", caption: "" },
   { id: "2", imageUrl: ASSETS.glowDrops, linkUrl: "https://instagram.com", caption: "" },
   { id: "3", imageUrl: ASSETS.collection, linkUrl: "https://instagram.com", caption: "" },
@@ -13,16 +14,20 @@ const DEFAULT_INSTAGRAM_TILES = [
 ];
 
 export function Instagram() {
-  const [list, setList] = useState(DEFAULT_INSTAGRAM_TILES);
-  const [instaUrl, setInstaUrl] = useState("https://instagram.com");
+  const customTiles = useInstagramTiles();
+  const instaConfig = useInstagramConfig();
+  const contact = useContactSettings();
+  const copy = useHomepageCopy();
 
-  useEffect(() => {
-    const custom = adminService.getInstagramTiles();
-    if (custom.length > 0) setList(custom);
+  const list = customTiles.length > 0 ? customTiles : DEFAULT_INSTAGRAM_TILES;
+  const instaUrl = contact?.instagramUrl || "https://instagram.com";
 
-    const contact = adminService.getContactSettings();
-    if (contact?.instagramUrl) setInstaUrl(contact.instagramUrl);
-  }, []);
+  const derivedHandle =
+    instaConfig?.username?.replace(/^@/, "").trim() ||
+    (instaUrl.includes("instagram.com/")
+      ? instaUrl.split("instagram.com/")[1]?.replace(/[/?#].*$/, "").trim()
+      : "") ||
+    "trulyroot";
 
   return (
     <section className="bg-warm text-ink py-28 lg:py-40">
@@ -30,10 +35,10 @@ export function Instagram() {
         <div className="flex items-end justify-between mb-12 gap-6 flex-wrap">
           <div>
             <Reveal>
-              <p className="eyebrow text-ink/55 mb-6">@trulyroot</p>
+              <p className="eyebrow text-ink/55 mb-6">@{derivedHandle}</p>
             </Reveal>
             <Reveal delay={100}>
-              <h2 className="font-display text-5xl md:text-6xl leading-[1.04]">From the studio.</h2>
+              <h2 className="font-display text-5xl md:text-6xl leading-[1.04]">{copy.instagramTitle}</h2>
             </Reveal>
           </div>
           <Reveal delay={200}>
@@ -43,7 +48,7 @@ export function Instagram() {
               rel="noreferrer"
               className="link-underline text-ink text-[11px] tracking-[0.24em] uppercase"
             >
-              Follow on Instagram →
+              {copy.instagramCta}
             </a>
           </Reveal>
         </div>
@@ -55,13 +60,13 @@ export function Instagram() {
               className="aspect-square overflow-hidden bg-ink/5"
             >
               <a
-                href={tile.linkUrl || "https://instagram.com"}
+                href={tile.linkUrl || instaUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="block w-full h-full"
               >
                 <img
-                  src={tile.imageUrl}
+                  src={tile.imageUrl || ASSETS.collection}
                   alt={tile.caption || ""}
                   loading="lazy"
                   decoding="async"

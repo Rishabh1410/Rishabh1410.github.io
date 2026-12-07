@@ -160,17 +160,9 @@ function WishlistPage() {
                         <img
                           src={p.image}
                           alt={p.name}
-                          className="w-full h-full object-cover transition-transform duration-[1200ms] group-hover:scale-105"
+                          className="w-full h-full object-cover"
                           referrerPolicy="no-referrer"
                         />
-                        {p.altImage && (
-                          <img
-                            src={p.altImage}
-                            alt=""
-                            aria-hidden
-                            className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-700"
-                          />
-                        )}
                       </Link>
 
                       {/* Stock Badge overlay */}

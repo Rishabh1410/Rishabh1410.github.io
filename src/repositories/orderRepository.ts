@@ -1,6 +1,26 @@
-import { supabase } from "@/lib/supabase";
-import { Order, OrderItem } from "@/types";
+import { supabase, isConfigured } from "@/lib/supabase";
+import { COMPANY_DETAILS, STORAGE_KEYS } from "@/lib/constants";
+import { ContactSettings, Order, OrderItem } from "@/types";
 import { DatabaseError } from "@/lib/exceptions";
+import {
+  dispatchOrderEmailNotification,
+  inferOrderChangeEventType,
+} from "@/lib/orderEmail";
+
+function getConfiguredCarrier(): string {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.ADMIN_SETTINGS);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { defaultCarrier?: string };
+        if (parsed?.defaultCarrier?.trim()) return parsed.defaultCarrier.trim();
+      }
+    } catch {
+      // ignore storage error
+    }
+  }
+  return COMPANY_DETAILS.defaultCarrier;
+}
 
 interface DbOrderItem {
   id: string;
@@ -17,9 +37,24 @@ interface DbOrder {
   full_name: string;
   address: string;
   city: string;
+  state?: string;
   postal_code: string;
   phone: string;
   total_amount: number;
+  subtotal?: number;
+  discount_amount?: number;
+  shipping_cost?: number;
+  tax_amount?: number;
+  coupon_code?: string;
+  payment_method?: "cod" | "upi" | "card";
+  payment_status?: "pending" | "collected" | "completed" | "failed" | "refunded";
+  tracking_number?: string;
+  carrier?: string;
+  tracking_timeline?: { status: string; date: string; description: string }[];
+  return_reason?: string;
+  return_details?: string;
+  refund_status?: "none" | "requested" | "approved" | "processed" | "rejected";
+  refund_amount?: number;
   status:
     | "pending"
     | "processing"
@@ -31,6 +66,63 @@ interface DbOrder {
     | "refunded";
   created_at: string;
   order_items?: DbOrderItem[];
+}
+
+function mapDbOrderToOrder(o: DbOrder, matchingLocal?: Order): Order {
+  return {
+    id: o.id,
+    userId: o.user_id,
+    email: o.email,
+    fullName: o.full_name,
+    address: o.address,
+    city: o.city,
+    state: o.state || matchingLocal?.state,
+    postalCode: o.postal_code,
+    phone: o.phone,
+    totalAmount: Number(o.total_amount),
+    subtotal: o.subtotal !== undefined && o.subtotal !== null ? Number(o.subtotal) : matchingLocal?.subtotal,
+    discountAmount: o.discount_amount ?? matchingLocal?.discountAmount ?? 0,
+    shippingCost: o.shipping_cost ?? matchingLocal?.shippingCost ?? 0,
+    taxAmount: o.tax_amount !== undefined && o.tax_amount !== null ? Number(o.tax_amount) : matchingLocal?.taxAmount,
+    couponCode: o.coupon_code || matchingLocal?.couponCode,
+    paymentMethod: o.payment_method || matchingLocal?.paymentMethod || "cod",
+    paymentStatus: o.payment_status || matchingLocal?.paymentStatus || "pending",
+    status: o.status,
+    createdAt: o.created_at,
+    trackingNumber:
+      o.tracking_number ||
+      matchingLocal?.trackingNumber ||
+      `RT${String(o.id || "").replace(/[^0-9]/g, "").padEnd(9, "4").slice(0, 9)}IN`,
+    carrier: o.carrier || matchingLocal?.carrier || getConfiguredCarrier(),
+    trackingTimeline:
+      Array.isArray(o.tracking_timeline) && o.tracking_timeline.length > 0
+        ? o.tracking_timeline
+        : matchingLocal?.trackingTimeline || [
+            {
+              status: "Ordered",
+              date: new Date(o.created_at).toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              }),
+              description: "Formulation order placed and confirmed.",
+            },
+          ],
+    returnReason: o.return_reason || matchingLocal?.returnReason,
+    returnDetails: o.return_details || matchingLocal?.returnDetails,
+    refundStatus: o.refund_status || matchingLocal?.refundStatus || "none",
+    refundAmount:
+      o.refund_amount !== undefined && o.refund_amount !== null
+        ? Number(o.refund_amount)
+        : matchingLocal?.refundAmount,
+    items: (o.order_items || []).map((i: DbOrderItem) => ({
+      id: i.id,
+      orderId: i.order_id,
+      productSlug: i.product_slug,
+      qty: i.qty,
+      price: Number(i.price),
+    })),
+  };
 }
 
 // Helpers for localStorage fallback persistence
@@ -65,7 +157,7 @@ export const orderRepository = {
 
     // Create tracking details and timeline
     const trackingNumber = "RT" + Math.floor(100000000 + Math.random() * 900000000) + "IN";
-    const carrier = "Delhivery Safe Skincare Division";
+    const carrier = order.carrier || getConfiguredCarrier();
     const trackingTimeline = [
       {
         status: "Ordered",
@@ -82,6 +174,8 @@ export const orderRepository = {
 
     const newOrder: Order = {
       ...order,
+      paymentMethod: order.paymentMethod || "cod",
+      paymentStatus: order.paymentStatus || "pending",
       id: orderId,
       createdAt,
       status,
@@ -92,33 +186,49 @@ export const orderRepository = {
       items: items.map((item) => ({ ...item, orderId })),
     };
 
-    // Save to local storage cache immediately so user always sees it
+    // Save to local storage cache immediately so user & admin always see it
     const local = getLocalOrders();
     local.unshift(newOrder);
     saveLocalOrders(local);
 
     try {
-      // 1. Try to insert order record into Supabase
-      const { data: dbOrder, error: orderError } = await supabase
-        .from("orders")
-        .insert({
-          id: orderId,
-          user_id: order.userId || null,
-          email: order.email,
-          full_name: order.fullName,
-          address: order.address,
-          city: order.city,
-          postal_code: order.postalCode,
-          phone: order.phone,
-          total_amount: order.totalAmount,
-          status,
-          created_at: createdAt,
-        })
-        .select()
-        .single();
+      // 1. Insert order record into Supabase without .select() so guest RLS INSERT succeeds
+      const baseInsertPayload = {
+        id: orderId,
+        user_id: order.userId || null,
+        email: order.email,
+        full_name: order.fullName,
+        address: order.address,
+        city: order.city,
+        state: order.state || "Maharashtra",
+        postal_code: order.postalCode,
+        phone: order.phone,
+        total_amount: order.totalAmount,
+        discount_amount: order.discountAmount || 0,
+        shipping_cost: order.shippingCost || 0,
+        status,
+        created_at: createdAt,
+      };
+      const extendedInsertPayload = {
+        ...baseInsertPayload,
+        subtotal: order.subtotal ?? null,
+        tax_amount: order.taxAmount ?? null,
+        coupon_code: order.couponCode ?? null,
+        payment_method: newOrder.paymentMethod,
+        payment_status: newOrder.paymentStatus,
+        tracking_number: trackingNumber,
+        carrier,
+        tracking_timeline: trackingTimeline,
+        refund_status: "none",
+      };
+
+      let { error: orderError } = await supabase.from("orders").insert(extendedInsertPayload);
+      if (orderError && /column|schema cache/i.test(orderError.message || "")) {
+        const retry = await supabase.from("orders").insert(baseInsertPayload);
+        orderError = retry.error;
+      }
 
       if (orderError) {
-        // Log but don't fail, we already saved to local storage
         console.warn(
           "[Order Repository] Failed to store order in Supabase table:",
           orderError.message,
@@ -136,11 +246,17 @@ export const orderRepository = {
         const { error: itemsError } = await supabase.from("order_items").insert(dbItemsToInsert);
         if (itemsError) {
           console.error("[Order Repository] Failed to store order items in Supabase:", itemsError);
-        } else {
-          console.info(
-            "[Order Repository] Successfully stored order and items in Supabase:",
-            orderId,
-          );
+        }
+
+        // 3. Record payment method (COD now, UPI later) in Supabase payments table
+        if (isConfigured) {
+          await supabase.from("payments").insert({
+            order_id: orderId,
+            user_id: order.userId || null,
+            payment_method: newOrder.paymentMethod || "cod",
+            payment_status: "pending",
+            amount: order.totalAmount,
+          });
         }
       }
     } catch (error) {
@@ -150,13 +266,60 @@ export const orderRepository = {
     return newOrder;
   },
 
+  async getAllOrders(): Promise<Order[]> {
+    const local = getLocalOrders();
+
+    if (!isConfigured) {
+      return [...local].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+    }
+
+    try {
+      const { data: dbOrders, error } = await supabase
+        .from("orders")
+        .select(
+          `
+          *,
+          order_items (*)
+        `,
+        )
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        throw new DatabaseError("Failed to fetch all orders from database", error);
+      }
+
+      if (dbOrders && dbOrders.length > 0) {
+        const mappedDbOrders = (dbOrders as unknown as DbOrder[]).map((o) =>
+          mapDbOrderToOrder(o, local.find((l) => l.id === o.id)),
+        );
+        const dbIds = new Set(mappedDbOrders.map((o) => o.id));
+        const localOnly = local.filter((o) => !dbIds.has(o.id));
+        const combined = [...mappedDbOrders, ...localOnly].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        );
+        saveLocalOrders(combined);
+        return combined;
+      }
+    } catch (error) {
+      console.warn("[Order Repository] Admin DB fetch failed, using local orders:", error);
+    }
+
+    return [...local].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  },
+
   async getOrdersByUserId(userId: string | null): Promise<Order[]> {
     const local = getLocalOrders();
-    const userLocal = userId ? local.filter((o) => o.userId === userId) : local;
 
     if (!userId) {
-      return userLocal;
+      // Guest view: only return guest orders cached in this browser session
+      return local.filter((o) => !o.userId);
     }
+
+    const userLocal = local.filter((o) => o.userId === userId);
 
     try {
       const { data: dbOrders, error } = await supabase
@@ -175,57 +338,14 @@ export const orderRepository = {
       }
 
       if (dbOrders && dbOrders.length > 0) {
-        // Merge Supabase orders with local orders (preserving extended attributes like tracking/refunds)
-        const mappedDbOrders: Order[] = (dbOrders as unknown as DbOrder[]).map((o: DbOrder) => {
-          const matchingLocal = local.find((l) => l.id === o.id);
-          return {
-            id: o.id,
-            userId: o.user_id,
-            email: o.email,
-            fullName: o.full_name,
-            address: o.address,
-            city: o.city,
-            postalCode: o.postal_code,
-            phone: o.phone,
-            totalAmount: o.total_amount,
-            status: o.status,
-            createdAt: o.created_at,
-            // Fallbacks for tracking
-            trackingNumber:
-              matchingLocal?.trackingNumber ||
-              "RT" + Math.floor(100000000 + Math.random() * 900000000) + "IN",
-            carrier: matchingLocal?.carrier || "Delhivery Safe Skincare Division",
-            trackingTimeline: matchingLocal?.trackingTimeline || [
-              {
-                status: "Ordered",
-                date: new Date(o.created_at).toLocaleDateString("en-IN", {
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric",
-                }),
-                description: "Formulation order placed and confirmed.",
-              },
-            ],
-            returnReason: matchingLocal?.returnReason,
-            returnDetails: matchingLocal?.returnDetails,
-            refundStatus: matchingLocal?.refundStatus || "none",
-            refundAmount: matchingLocal?.refundAmount,
-            items: (o.order_items || []).map((i: DbOrderItem) => ({
-              id: i.id,
-              orderId: i.order_id,
-              productSlug: i.product_slug,
-              qty: i.qty,
-              price: i.price,
-            })),
-          };
-        });
+        const mappedDbOrders: Order[] = (dbOrders as unknown as DbOrder[]).map((o: DbOrder) =>
+          mapDbOrderToOrder(o, local.find((l) => l.id === o.id)),
+        );
 
-        // Add any local-only orders that aren't in Supabase yet
         const dbIds = new Set(mappedDbOrders.map((o) => o.id));
         const localOnly = userLocal.filter((o) => !dbIds.has(o.id));
         const finalOrders = [...mappedDbOrders, ...localOnly];
 
-        // Sync them to local storage to keep them up to date
         saveLocalOrders([...finalOrders, ...local.filter((o) => o.userId !== userId)]);
         return finalOrders;
       }
@@ -238,7 +358,9 @@ export const orderRepository = {
 
   async getOrderById(orderId: string): Promise<Order | null> {
     const local = getLocalOrders();
-    const foundLocal = local.find((o) => o.id === orderId);
+    const foundLocal = local.find(
+      (o) => o.id === orderId || o.id.toLowerCase().startsWith(orderId.toLowerCase()),
+    );
 
     try {
       const { data: dbOrder, error } = await supabase
@@ -249,51 +371,11 @@ export const orderRepository = {
           order_items (*)
         `,
         )
-        .eq("id", orderId)
+        .eq("id", foundLocal?.id || orderId)
         .single();
 
       if (!error && dbOrder) {
-        const o = dbOrder as unknown as DbOrder;
-        return {
-          id: o.id,
-          userId: o.user_id,
-          email: o.email,
-          fullName: o.full_name,
-          address: o.address,
-          city: o.city,
-          postalCode: o.postal_code,
-          phone: o.phone,
-          totalAmount: o.total_amount,
-          status: o.status,
-          createdAt: o.created_at,
-          // Preserve custom statuses from localStorage
-          trackingNumber:
-            foundLocal?.trackingNumber ||
-            "RT" + Math.floor(100000000 + Math.random() * 900000000) + "IN",
-          carrier: foundLocal?.carrier || "Delhivery Safe Skincare Division",
-          trackingTimeline: foundLocal?.trackingTimeline || [
-            {
-              status: "Ordered",
-              date: new Date(o.created_at).toLocaleDateString("en-IN", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-              }),
-              description: "Formulation order placed and confirmed.",
-            },
-          ],
-          returnReason: foundLocal?.returnReason,
-          returnDetails: foundLocal?.returnDetails,
-          refundStatus: foundLocal?.refundStatus || "none",
-          refundAmount: foundLocal?.refundAmount,
-          items: (o.order_items || []).map((i: DbOrderItem) => ({
-            id: i.id,
-            orderId: i.order_id,
-            productSlug: i.product_slug,
-            qty: i.qty,
-            price: i.price,
-          })),
-        };
+        return mapDbOrderToOrder(dbOrder as unknown as DbOrder, foundLocal);
       }
     } catch (e) {
       console.warn("[Order Repository] DB error fetching order, using local storage:", e);
@@ -305,26 +387,160 @@ export const orderRepository = {
   async updateOrder(orderId: string, updates: Partial<Order>): Promise<Order | null> {
     const local = getLocalOrders();
     const index = local.findIndex((o) => o.id === orderId);
+    const existing = index !== -1 ? local[index] : await this.getOrderById(orderId);
 
-    if (index === -1) {
+    if (!existing) {
       return null;
     }
 
+    let nextTimeline = updates.trackingTimeline || existing.trackingTimeline || [];
+    if (updates.status && updates.status !== existing.status && !updates.trackingTimeline) {
+      const statusLabels: Record<Order["status"], { status: string; description: string }> = {
+        pending: { status: "Ordered", description: "Order received and queued for compounding." },
+        processing: {
+          status: "Compounding",
+          description: "Botanical batch is being blended and packed.",
+        },
+        shipped: {
+          status: "Dispatched",
+          description: `Handed over to ${updates.carrier || existing.carrier || "courier partner"}.`,
+        },
+        delivered: {
+          status: "Delivered",
+          description: "Delivered to recipient address.",
+        },
+        cancelled: {
+          status: "Cancelled",
+          description: "Order has been cancelled.",
+        },
+        return_requested: {
+          status: "Return Requested",
+          description: "Return request logged by customer.",
+        },
+        returned: {
+          status: "Returned",
+          description: "Returned parcel received at studio.",
+        },
+        refunded: {
+          status: "Refunded",
+          description: "Refund settled.",
+        },
+      };
+      const entry = statusLabels[updates.status];
+      nextTimeline = [
+        ...nextTimeline,
+        {
+          status: entry.status,
+          date: new Date().toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          description: entry.description,
+        },
+      ];
+    }
+
     const updatedOrder: Order = {
-      ...local[index],
+      ...existing,
       ...updates,
+      trackingTimeline: nextTimeline,
     };
 
-    local[index] = updatedOrder;
+    if (index !== -1) {
+      local[index] = updatedOrder;
+    } else {
+      local.unshift(updatedOrder);
+    }
     saveLocalOrders(local);
 
     try {
-      // Also try to update status in Supabase if the table column matches
-      if (updates.status) {
-        await supabase.from("orders").update({ status: updates.status }).eq("id", orderId);
+      const dbUpdates: Record<string, unknown> = {};
+      if (updates.status !== undefined) dbUpdates.status = updates.status;
+      if (updates.trackingNumber !== undefined) dbUpdates.tracking_number = updates.trackingNumber;
+      if (updates.carrier !== undefined) dbUpdates.carrier = updates.carrier;
+      if (nextTimeline) dbUpdates.tracking_timeline = nextTimeline;
+      if (updates.paymentStatus !== undefined) dbUpdates.payment_status = updates.paymentStatus;
+      if (updates.returnReason !== undefined) dbUpdates.return_reason = updates.returnReason;
+      if (updates.returnDetails !== undefined) dbUpdates.return_details = updates.returnDetails;
+      if (updates.refundStatus !== undefined) dbUpdates.refund_status = updates.refundStatus;
+      if (updates.refundAmount !== undefined) dbUpdates.refund_amount = updates.refundAmount;
+
+      if (Object.keys(dbUpdates).length > 0) {
+        const { error } = await supabase.from("orders").update(dbUpdates).eq("id", orderId);
+        if (error && /column|schema cache/i.test(error.message || "") && updates.status) {
+          await supabase.from("orders").update({ status: updates.status }).eq("id", orderId);
+        }
+      }
+      if (updates.paymentStatus && isConfigured) {
+        const mappedDbPaymentStatus =
+          updates.paymentStatus === "collected" ? "completed" : updates.paymentStatus;
+        await supabase
+          .from("payments")
+          .update({ payment_status: mappedDbPaymentStatus })
+          .eq("order_id", orderId);
       }
     } catch (e) {
       console.warn("[Order Repository] DB sync fail during order update:", e);
+    }
+
+    // Notify admin via full HTML order change email (status change, return request, cancellation, etc.)
+    if (typeof window !== "undefined") {
+      void (async () => {
+        try {
+          let customerPhoneOverride = updatedOrder.phone || "";
+          if (!customerPhoneOverride) {
+            try {
+              const storedRaw = localStorage.getItem("root_user_profile");
+              if (storedRaw) {
+                const parsedProfile = JSON.parse(storedRaw) as { email?: string; phone?: string };
+                if (
+                  parsedProfile?.phone &&
+                  (!updatedOrder.email ||
+                    parsedProfile.email?.toLowerCase() === updatedOrder.email.toLowerCase())
+                ) {
+                  customerPhoneOverride = parsedProfile.phone;
+                }
+              }
+            } catch {
+              // ignore storage error
+            }
+          }
+          if (!customerPhoneOverride && isConfigured && updatedOrder.userId) {
+            const { data: profileRow } = await supabase
+              .from("profiles")
+              .select("phone")
+              .eq("id", updatedOrder.userId)
+              .maybeSingle();
+            const fetchedPhone = (profileRow as { phone?: string } | null)?.phone;
+            if (fetchedPhone) {
+              customerPhoneOverride = String(fetchedPhone);
+            }
+          }
+
+          let contactSettings: ContactSettings | null = null;
+          try {
+            const rawContact = localStorage.getItem("root-admin-contact-settings");
+            if (rawContact) {
+              contactSettings = JSON.parse(rawContact) as ContactSettings;
+            }
+          } catch {
+            // ignore storage error
+          }
+
+          await dispatchOrderEmailNotification({
+            eventType: inferOrderChangeEventType(updatedOrder, existing.status),
+            order: updatedOrder,
+            previousStatus: existing.status,
+            customerPhoneOverride,
+            settings: contactSettings,
+          });
+        } catch {
+          // Non-blocking background notification
+        }
+      })();
     }
 
     return updatedOrder;

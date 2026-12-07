@@ -2,6 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ASSETS } from "@/data/products";
 import { useCart, useWishlist } from "@/store/shop";
+import { useAuth } from "@/hooks/useAuth";
+import { useHomepageMedia } from "@/hooks/useCmsData";
+import { useContactSettings } from "@/hooks/useContactSettings";
 
 const nav = [
   { to: "/shop", label: "Shop" },
@@ -17,9 +20,14 @@ export function SiteNav() {
   const [mounted, setMounted] = useState(false);
   const cartCount = useCart((s) => s.items.reduce((a, b) => a + b.qty, 0));
   const wishCount = useWishlist((s) => s.items.length);
+  const { user, isAuthenticated } = useAuth();
+  const media = useHomepageMedia();
+  const settings = useContactSettings();
+  const brandTitle = (settings.brandName || "ROOT").toUpperCase();
 
   const displayCartCount = mounted ? cartCount : 0;
   const displayWishCount = mounted ? wishCount : 0;
+  const displaySignedIn = mounted && isAuthenticated;
 
   useEffect(() => {
     setMounted(true);
@@ -28,9 +36,15 @@ export function SiteNav() {
   return (
     <header className="fixed top-0 left-0 right-0 z-50 transition-all duration-500 bg-ink/85 backdrop-blur-md border-b border-hairline">
       <div className="mx-auto max-w-[1500px] px-6 lg:px-12 flex items-center justify-between h-16 lg:h-20">
-        <Link to="/" className="flex items-center gap-3 group" aria-label="Root — Truly Natural">
-          <img src={ASSETS.logo} alt="Root" className="h-9 w-auto lg:h-10" />
-          <span className="hidden sm:block text-bone tracking-[0.32em] text-xs">ROOT</span>
+        <Link to="/" className="flex items-center gap-3 group" aria-label={settings.brandName || "Root — Truly Natural"}>
+          <img
+            src={media.logoUrl || ASSETS.logo}
+            alt={settings.brandName || "Root"}
+            className="h-11 w-auto lg:h-12 object-contain"
+          />
+          <span className="hidden sm:block text-bone/90 tracking-[0.28em] text-[11px] font-medium">
+            {brandTitle}
+          </span>
         </Link>
 
         <nav className="hidden lg:flex items-center gap-10">
@@ -56,10 +70,14 @@ export function SiteNav() {
           </Link>
           <Link
             to="/account"
-            aria-label="Account"
-            className="text-bone/80 hover:text-bone hidden sm:block"
+            aria-label={displaySignedIn ? `Account (${user?.email})` : "Account"}
+            title={displaySignedIn ? `Signed in as ${user?.email}` : "Account"}
+            className="relative text-bone/80 hover:text-bone hidden sm:block"
           >
             <UserIcon />
+            {displaySignedIn && (
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald" />
+            )}
           </Link>
           <Link
             to="/wishlist"
@@ -100,6 +118,22 @@ export function SiteNav() {
               {item.label}
             </Link>
           ))}
+          <div className="border-t border-hairline pt-6 flex gap-8">
+            <Link
+              to="/search"
+              onClick={() => setOpen(false)}
+              className="text-bone/75 hover:text-bone text-xs tracking-[0.2em] uppercase"
+            >
+              Search
+            </Link>
+            <Link
+              to="/account"
+              onClick={() => setOpen(false)}
+              className="text-bone/75 hover:text-bone text-xs tracking-[0.2em] uppercase"
+            >
+              Account
+            </Link>
+          </div>
         </nav>
       </div>
     </header>

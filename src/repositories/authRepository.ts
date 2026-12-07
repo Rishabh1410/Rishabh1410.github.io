@@ -1,8 +1,10 @@
-import { supabase } from "@/lib/supabase";
+import { supabase, isConfigured } from "@/lib/supabase";
+import { ADMIN_EMAIL } from "@/lib/constants";
 import { UserProfile, SupabaseSession } from "@/types";
 import { AuthError } from "@/lib/exceptions";
 
 const PROFILE_STORAGE_KEY = "root_user_profile";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function getStoredProfile(): UserProfile | null {
   try {
@@ -13,6 +15,21 @@ function getStoredProfile(): UserProfile | null {
         if (parsed?.email === "user@example.com") {
           localStorage.removeItem(PROFILE_STORAGE_KEY);
           return null;
+        }
+        // Purge stale mock profiles when live Supabase is active
+        if (isConfigured && (!parsed?.id || !UUID_RE.test(String(parsed.id)))) {
+          localStorage.removeItem(PROFILE_STORAGE_KEY);
+          localStorage.removeItem("root_auth_supabase_session");
+          return null;
+        }
+        // Never trust unverified localStorage admin flags in live Supabase mode except permanent owner
+        if (isConfigured && parsed) {
+          const cleanEmail = String(parsed.email || "").trim().toLowerCase();
+          return {
+            ...parsed,
+            email: cleanEmail,
+            role: cleanEmail === ADMIN_EMAIL ? "admin" : "customer",
+          };
         }
         return parsed;
       }
@@ -37,21 +54,79 @@ function saveStoredProfile(profile: UserProfile | null): void {
   }
 }
 
-function determineUserRole(email: string): "admin" | "customer" {
-  const clean = (email || "").trim().toLowerCase();
-  if (
-    clean === "admin@trulyroot.com" ||
-    clean.includes("admin") ||
-    clean === "verma.rishabh9506@gmail.com"
-  ) {
-    return "admin";
-  }
-  return "customer";
+function determineUserRole(email: string, dbRole?: unknown): "admin" | "customer" {
+  const cleanEmail = (email || "").trim().toLowerCase();
+  if (cleanEmail === ADMIN_EMAIL) return "admin";
+  return dbRole === "admin" ? "admin" : "customer";
 }
 
 // Simple local fallback state for authentication session
 let localUserSession: UserProfile | null = getStoredProfile();
 const authListeners = new Set<(user: UserProfile | null) => void>();
+let supabaseAuthInitialized = false;
+let initialSessionPromise: Promise<UserProfile | null> | null = null;
+
+function buildProfileFromSessionUser(
+  user: {
+    id: string;
+    email?: string;
+    user_metadata?: Record<string, unknown>;
+    created_at?: string;
+  },
+  fallbackName?: string,
+  dbRole?: unknown,
+): UserProfile {
+  const cleanEmail = (user.email || "").trim().toLowerCase();
+  const role = determineUserRole(cleanEmail, dbRole);
+  return {
+    id: user.id,
+    email: cleanEmail,
+    fullName:
+      fallbackName ||
+      (user.user_metadata?.full_name as string) ||
+      (user.user_metadata?.name as string) ||
+      (role === "admin" ? "Root Administrator" : cleanEmail.split("@")[0]),
+    role,
+    createdAt: user.created_at || new Date().toISOString(),
+  };
+}
+
+function enrichProfileAsync(userId: string, baseProfile: UserProfile) {
+  if (!isConfigured || !UUID_RE.test(userId)) return;
+  setTimeout(async () => {
+    try {
+      const { data: profileData } = await supabase
+        .from("profiles")
+        .select("full_name, phone, role")
+        .eq("id", userId)
+        .single();
+      if (!profileData) return;
+      const nextRole = determineUserRole(baseProfile.email, profileData.role);
+      const nextName = profileData.full_name || baseProfile.fullName;
+      const nextPhone =
+        typeof (profileData as Record<string, unknown>).phone === "string"
+          ? String((profileData as Record<string, unknown>).phone)
+          : baseProfile.phone;
+      if (
+        nextName !== baseProfile.fullName ||
+        nextRole !== baseProfile.role ||
+        nextPhone !== baseProfile.phone
+      ) {
+        const enriched: UserProfile = {
+          ...baseProfile,
+          fullName: nextName,
+          phone: nextPhone,
+          role: nextRole,
+        };
+        saveStoredProfile(enriched);
+        localUserSession = enriched;
+        authRepository.triggerListeners(enriched);
+      }
+    } catch {
+      // Non-blocking enrichment failure is safe to ignore
+    }
+  }, 50);
+}
 
 export const authRepository = {
   async signUp(email: string, password: string, fullName?: string): Promise<UserProfile> {
@@ -123,8 +198,9 @@ export const authRepository = {
       throw new AuthError("Sign in completed but no user details returned.");
     }
 
-    // Fetch additional profile data if exists
+    // Fetch additional profile data if exists (only ADMIN_EMAIL may hold admin role)
     let fullName = "";
+    const resolvedRole = determineUserRole(cleanEmail);
     try {
       const { data: profileData } = await supabase
         .from("profiles")
@@ -141,13 +217,13 @@ export const authRepository = {
     const resolvedFullName =
       fullName ||
       (user.user_metadata?.full_name as string) ||
-      (role === "admin" ? "Root Administrator" : cleanEmail.split("@")[0]);
+      (resolvedRole === "admin" ? "Root Administrator" : cleanEmail.split("@")[0]);
 
     const profile: UserProfile = {
       id: user.id,
       email: cleanEmail,
       fullName: resolvedFullName,
-      role,
+      role: resolvedRole,
       createdAt: user.created_at || new Date().toISOString(),
     };
 
@@ -157,11 +233,11 @@ export const authRepository = {
     return profile;
   },
 
-  async signInWithGoogle(): Promise<void> {
+  async signInWithGoogle(): Promise<string | null> {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/account`,
+        redirectTo: `${window.location.origin}/`,
       },
     });
 
@@ -169,9 +245,15 @@ export const authRepository = {
       throw new AuthError(error.message, error);
     }
 
-    if (data?.url) {
-      window.location.href = data.url;
+    if (!data?.url) {
+      const profile = await this.getCurrentUser();
+      this.triggerListeners(profile);
+      return null;
     }
+
+    // supabase.auth.signInWithOAuth already invokes window.location.assign(data.url) natively;
+    // avoid calling window.location.assign a second time so we do not abort the in-flight navigation.
+    return data.url;
   },
 
   async forgotPassword(email: string): Promise<void> {
@@ -219,11 +301,26 @@ export const authRepository = {
 
   async getCurrentUser(): Promise<UserProfile | null> {
     const stored = getStoredProfile();
+    if (typeof window === "undefined") {
+      return stored;
+    }
+
     try {
+      // Guard against navigator.locks / network hang during OAuth callback
+      const sessionResult = await Promise.race([
+        supabase.auth.getSession(),
+        new Promise<{ data: { session: null }; error: Error }>((resolve) =>
+          setTimeout(
+            () => resolve({ data: { session: null }, error: new Error("Session check timeout") }),
+            4000,
+          ),
+        ),
+      ]);
+
       const {
         data: { session },
         error,
-      } = await supabase.auth.getSession();
+      } = sessionResult;
 
       if (error || !session || !session.user || !session.user.email) {
         localUserSession = stored;
@@ -238,36 +335,15 @@ export const authRepository = {
         return null;
       }
 
-      const role = determineUserRole(cleanEmail);
-
-      let fullName = "";
-      try {
-        const { data: profileData } = await supabase
-          .from("profiles")
-          .select("full_name, role")
-          .eq("id", user.id)
-          .single();
-        if (profileData && profileData.full_name) {
-          fullName = profileData.full_name;
-        }
-      } catch (profileErr) {
-        console.warn("[Auth Repository] Profile table fetch failed:", profileErr);
-      }
-
-      const profile: UserProfile = {
-        id: user.id,
-        email: cleanEmail,
-        fullName:
-          fullName ||
-          (user.user_metadata?.full_name as string) ||
-          stored?.fullName ||
-          (role === "admin" ? "Root Administrator" : cleanEmail.split("@")[0]),
-        role,
-        createdAt: user.created_at || new Date().toISOString(),
-      };
-
+      const cachedRole = isConfigured
+        ? undefined
+        : stored?.email?.toLowerCase() === cleanEmail
+          ? stored.role
+          : undefined;
+      const profile = buildProfileFromSessionUser(user, stored?.fullName, cachedRole);
       saveStoredProfile(profile);
       localUserSession = profile;
+      enrichProfileAsync(user.id, profile);
       return profile;
     } catch (error) {
       console.warn(
@@ -282,64 +358,67 @@ export const authRepository = {
   onSessionChange(callback: (user: UserProfile | null) => void): () => void {
     authListeners.add(callback);
 
-    // Check initial session immediately
-    this.getCurrentUser().then(callback);
+    // Initialize shared Supabase auth listener once (never await PostgREST inside onAuthStateChange)
+    if (!supabaseAuthInitialized) {
+      supabaseAuthInitialized = true;
+      supabase.auth.onAuthStateChange((event, session) => {
+        console.info(`[Auth Repository] Session State Change Triggered: ${event}`);
+        if (session && session.user && session.user.email) {
+          const cleanEmail = session.user.email.trim().toLowerCase();
+          if (cleanEmail === "user@example.com") {
+            saveStoredProfile(null);
+            localUserSession = null;
+            this.triggerListeners(null);
+            return;
+          }
 
-    // Subscribe to live session state changes in Supabase
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.info(`[Auth Repository] Session State Change Triggered: ${event}`);
-      if (session && session.user && session.user.email) {
-        const cleanEmail = session.user.email.trim().toLowerCase();
-        if (cleanEmail === "user@example.com") {
+          const storedProfile = getStoredProfile();
+          const cachedRole = isConfigured
+            ? undefined
+            : storedProfile?.email?.toLowerCase() === cleanEmail
+              ? storedProfile.role
+              : undefined;
+          const profile = buildProfileFromSessionUser(session.user, storedProfile?.fullName, cachedRole);
+          saveStoredProfile(profile);
+          localUserSession = profile;
+          this.triggerListeners(profile);
+          enrichProfileAsync(session.user.id, profile);
+
+          // Clean OAuth callback query/hash params once session is established
+          if (
+            event === "SIGNED_IN" &&
+            typeof window !== "undefined" &&
+            (window.location.search.includes("code=") ||
+              window.location.hash.includes("access_token="))
+          ) {
+            try {
+              window.history.replaceState(null, "", window.location.pathname);
+            } catch {
+              // ignore history error
+            }
+          }
+        } else if (event === "SIGNED_OUT") {
           saveStoredProfile(null);
           localUserSession = null;
-          callback(null);
-          return;
+          this.triggerListeners(null);
         }
+      });
+    }
 
-        const role = determineUserRole(cleanEmail);
-        let fullName = "";
-
-        try {
-          const { data: profileData } = await supabase
-            .from("profiles")
-            .select("full_name, role")
-            .eq("id", session.user.id)
-            .single();
-          if (profileData && profileData.full_name) {
-            fullName = profileData.full_name;
-          }
-        } catch (err) {
-          console.warn("[Auth Repository] Fetching role during auth state change failed:", err);
-        }
-
-        const profile: UserProfile = {
-          id: session.user.id,
-          email: cleanEmail,
-          fullName:
-            fullName ||
-            (session.user.user_metadata?.full_name as string) ||
-            (role === "admin" ? "Root Administrator" : cleanEmail.split("@")[0]),
-          role,
-          createdAt: session.user.created_at || new Date().toISOString(),
-        };
-        saveStoredProfile(profile);
-        localUserSession = profile;
-        callback(profile);
-      } else if (event === "SIGNED_OUT") {
-        saveStoredProfile(null);
-        localUserSession = null;
-        callback(null);
+    // Share initial getCurrentUser call across concurrent mounts
+    if (!initialSessionPromise) {
+      initialSessionPromise = this.getCurrentUser().finally(() => {
+        initialSessionPromise = null;
+      });
+    }
+    initialSessionPromise.then((u) => {
+      if (authListeners.has(callback)) {
+        callback(u);
       }
     });
 
     return () => {
       authListeners.delete(callback);
-      if (subscription && typeof subscription.unsubscribe === "function") {
-        subscription.unsubscribe();
-      }
     };
   },
 

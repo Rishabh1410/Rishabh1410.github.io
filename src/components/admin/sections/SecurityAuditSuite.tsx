@@ -23,115 +23,57 @@ export function SecurityAuditSuite() {
   const [filterSeverity, setFilterSeverity] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
+  const [loadingRemote, setLoadingRemote] = useState(false);
+
   useEffect(() => {
     loadLogs();
   }, []);
 
-  const loadLogs = () => {
-    setSecurityLogs(SecurityLogger.getSecurityLogs());
-    setAuditTrail(SecurityLogger.getAuditTrail());
+  const loadLogs = async () => {
+    setLoadingRemote(true);
+    try {
+      const remoteAudit = await SecurityLogger.fetchRemoteAuditTrail();
+      setSecurityLogs(SecurityLogger.getSecurityLogs());
+      setAuditTrail(remoteAudit);
+    } finally {
+      setLoadingRemote(false);
+    }
   };
 
   const handleClearLogs = () => {
     if (
       confirm(
-        "Are you sure you want to clear the administrative audit logs and security logs database? This action is irreversible.",
+        "Are you sure you want to clear the local security and audit cache? Database audit entries remain preserved.",
       )
     ) {
       SecurityLogger.clearAuditTrail();
-      // Clear security events from cache
       localStorage.removeItem("root-security-logs");
       loadLogs();
       showToast.success(
-        "Databases Cleared",
-        "Audit trail logs and security incident logs have been reset.",
+        "Cache Cleared",
+        "Local security and audit buffers cleared cleanly.",
       );
     }
   };
 
-  // Seed sample security incidents and audit entries if they are empty, so the user has beautiful data to review!
-  const handleSeedMockData = () => {
-    // 1. Seed some audit events
-    SecurityLogger.logAuditEvent(
-      {
-        id: "usr-admin",
-        email: "admin@rootformulations.in",
-        fullName: "Archit (Admin)",
-        role: "admin",
-      },
-      "INVENTORY_UPDATE",
-      "Saffron Glow Drops (50ml)",
-      "Stock: 12",
-      "Stock: 40",
-    );
-    SecurityLogger.logAuditEvent(
-      {
-        id: "usr-admin",
-        email: "admin@rootformulations.in",
-        fullName: "Archit (Admin)",
-        role: "admin",
-      },
-      "COUPON_CREATE",
-      "COUPON [PUREBOTANICALS] - 15% OFF",
-      "None",
-      "Active - Percentage: 15",
-    );
-    SecurityLogger.logAuditEvent(
-      {
-        id: "usr-admin",
-        email: "admin@rootformulations.in",
-        fullName: "Archit (Admin)",
-        role: "admin",
-      },
-      "ROLE_CHANGE",
-      "customer.skincare@example.com",
-      "customer",
-      "admin",
-    );
-
-    // 2. Seed some security logs
-    SecurityLogger.logSecurityEvent(
-      "USER_AUTHENTICATION_SUCCESS",
-      "User successfully authenticated: admin@rootformulations.in",
-      "INFO",
-      "admin@rootformulations.in",
-    );
-    SecurityLogger.logSecurityEvent(
-      "RATE_LIMIT_BLOCKED",
-      "Contact submission rate limit exceeded for IP: 198.51.100.42",
-      "WARNING",
-      "Guest",
-    );
-    SecurityLogger.logSecurityEvent(
-      "AUTHORIZATION_FAILURE",
-      "Blocked unauthorized access attempt at endpoint /api/admin/permissions",
-      "CRITICAL",
-      "anonymous@darknet.io",
-    );
-
-    loadLogs();
-    showToast.success(
-      "Sample Data Seeded",
-      "Simulated forensic security and compliance logs successfully seeded.",
-    );
-  };
-
   const filteredSecurityLogs = securityLogs.filter((log) => {
     const severityMatch = filterSeverity === "all" || log.severity === filterSeverity;
+    const q = searchQuery.toLowerCase();
     const searchMatch =
-      log.eventType.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.message.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.actor.toLowerCase().includes(searchQuery.toLowerCase());
+      (log.eventType || "").toLowerCase().includes(q) ||
+      (log.message || "").toLowerCase().includes(q) ||
+      (log.actor || "").toLowerCase().includes(q);
     return severityMatch && searchMatch;
   });
 
   const filteredAuditTrail = auditTrail.filter((log) => {
-    const searchMatch =
-      log.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.target.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.actor.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.actor.fullName.toLowerCase().includes(searchQuery.toLowerCase());
-    return searchMatch;
+    const q = searchQuery.toLowerCase();
+    return (
+      (log.action || "").toLowerCase().includes(q) ||
+      (log.target || "").toLowerCase().includes(q) ||
+      (log.actor?.email || "").toLowerCase().includes(q) ||
+      (log.actor?.fullName || "").toLowerCase().includes(q)
+    );
   });
 
   return (
@@ -146,16 +88,11 @@ export function SecurityAuditSuite() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={handleSeedMockData}
-            className="px-3 py-1.5 border border-emerald/30 bg-emerald/5 text-emerald hover:bg-emerald/10 text-[9px] tracking-wider uppercase transition-colors"
-          >
-            🌱 Seed Simulated Events
-          </button>
-          <button
             onClick={loadLogs}
-            className="px-3 py-1.5 border border-hairline bg-ink/10 hover:border-bone/50 text-[9px] tracking-wider uppercase flex items-center gap-1.5 transition-colors"
+            disabled={loadingRemote}
+            className="px-3 py-1.5 border border-hairline bg-ink/10 hover:border-bone/50 text-[9px] tracking-wider uppercase flex items-center gap-1.5 transition-colors disabled:opacity-50"
           >
-            <RefreshCw className="w-3 h-3" /> Refresh Logs
+            <RefreshCw className={`w-3 h-3 ${loadingRemote ? "animate-spin" : ""}`} /> Sync Logs
           </button>
           <button
             onClick={handleClearLogs}

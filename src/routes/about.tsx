@@ -2,9 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ASSETS } from "@/data/products";
 import { Reveal } from "@/components/site/Reveal";
 import { Breadcrumbs } from "@/components/site/Breadcrumbs";
-import { adminService, DEFAULT_HOMEPAGE_MEDIA } from "@/services/adminService";
-import { useState, useEffect } from "react";
-import { HomepageMedia } from "@/types";
+import { useHomepageMedia } from "@/hooks/useCmsData";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -37,11 +35,7 @@ export const Route = createFileRoute("/about")({
 });
 
 function About() {
-  const [media, setMedia] = useState<HomepageMedia>(DEFAULT_HOMEPAGE_MEDIA);
-
-  useEffect(() => {
-    setMedia(adminService.getHomepageMedia());
-  }, []);
+  const media = useHomepageMedia();
 
   return (
     <div className="pt-32">

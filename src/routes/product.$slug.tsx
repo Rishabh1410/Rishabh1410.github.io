@@ -104,10 +104,16 @@ function ProductPage() {
   const gallery =
     product.images && product.images.length > 0
       ? product.images
-      : ([product.image, product.altImage ?? ASSETS.collection].filter(Boolean) as string[]);
+      : ([product.image, product.altImage].filter(Boolean) as string[]);
 
   // Dynamic values based on selected variant
   const currentPrice = selectedVariant ? selectedVariant.price : product.price;
+  const currentCompareAt = selectedVariant?.compareAtPrice ?? product.compareAtPrice;
+  const isOnSale = Boolean(currentCompareAt && currentCompareAt > currentPrice);
+  const discountPct = isOnSale
+    ? Math.round(((currentCompareAt! - currentPrice) / currentCompareAt!) * 100)
+    : 0;
+  const saleBadgeLabel = product.saleBadge?.trim() || (isOnSale ? `SAVE ${discountPct}%` : "");
   const currentSku = selectedVariant ? selectedVariant.sku : product.sku || "N/A";
   const currentStock = selectedVariant
     ? selectedVariant.stock
@@ -185,17 +191,16 @@ function ProductPage() {
                   className={`aspect-square w-20 overflow-hidden border ${activeImage === i ? "border-emerald" : "border-hairline opacity-60 hover:opacity-100"}`}
                 >
                   <img
-                    src={src}
+                    src={src || ASSETS.collection}
                     alt=""
                     loading="lazy"
                     decoding="async"
                     onError={(e) => {
                       const target = e.target as HTMLImageElement;
-                      if (!target.src.includes("unsplash.com")) {
-                        target.src =
-                          product.category === "hair"
-                            ? "https://images.unsplash.com/photo-1535585209827-a15fcdbc4c2d?auto=format&fit=crop&w=400&q=80"
-                            : "https://images.unsplash.com/photo-1608248597359-54316d99e525?auto=format&fit=crop&w=400&q=80";
+                      const fallback =
+                        product?.category === "hair" ? ASSETS.herbalShampoo : ASSETS.collection;
+                      if (!target.src.endsWith(fallback)) {
+                        target.src = fallback;
                       }
                     }}
                     className="w-full h-full object-cover"
@@ -209,17 +214,16 @@ function ProductPage() {
               className="order-1 lg:order-2 relative aspect-[4/5] overflow-hidden bg-warm cursor-zoom-in"
             >
               <img
-                src={gallery[activeImage]}
-                alt={product.name}
+                src={gallery[activeImage] || product?.image || ASSETS.collection}
+                alt={product?.name || "Root Product"}
                 fetchPriority="high"
                 decoding="async"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
-                  if (!target.src.includes("unsplash.com")) {
-                    target.src =
-                      product.category === "hair"
-                        ? "https://images.unsplash.com/photo-1535585209827-a15fcdbc4c2d?auto=format&fit=crop&w=1200&q=80"
-                        : "https://images.unsplash.com/photo-1608248597359-54316d99e525?auto=format&fit=crop&w=1200&q=80";
+                  const fallback =
+                    product?.category === "hair" ? ASSETS.herbalShampoo : ASSETS.collection;
+                  if (!target.src.endsWith(fallback)) {
+                    target.src = fallback;
                   }
                 }}
                 className="absolute inset-0 w-full h-full object-cover"
@@ -291,10 +295,22 @@ function ProductPage() {
             </div>
           )}
 
-          <div className="mt-10 flex items-baseline justify-between">
-            <p className="font-display text-3xl text-bone">
-              ₹{currentPrice.toLocaleString("en-IN")}
-            </p>
+          <div className="mt-10 flex items-baseline justify-between gap-4">
+            <div className="flex items-baseline gap-3 flex-wrap">
+              <p className="font-display text-3xl text-bone">
+                ₹{currentPrice.toLocaleString("en-IN")}
+              </p>
+              {isOnSale && (
+                <p className="text-bone/45 text-lg line-through">
+                  ₹{currentCompareAt!.toLocaleString("en-IN")}
+                </p>
+              )}
+              {saleBadgeLabel && (
+                <span className="bg-emerald/15 border border-emerald/40 text-emerald text-[10px] tracking-[0.2em] uppercase px-2.5 py-1 font-medium">
+                  {saleBadgeLabel}
+                </span>
+              )}
+            </div>
             <p className="eyebrow text-bone/55">{currentSize}</p>
           </div>
 

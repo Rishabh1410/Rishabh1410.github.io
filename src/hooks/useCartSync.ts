@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useCart } from "@/store/shop";
-import { supabase } from "@/lib/supabase";
+import { supabase, isConfigured } from "@/lib/supabase";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let cartColumnSupported = true;
 
 export function useCartSync() {
   const { user } = useAuth();
@@ -55,25 +58,23 @@ export function useCartSync() {
           }
         }
 
-        // Merge guest cart items into user's logged-in cart
-        const merged = [...userItems];
-        guestItems.forEach((g) => {
-          const existing = merged.find((u) => u.slug === g.slug);
-          if (existing) {
-            existing.qty += g.qty;
-          } else {
-            merged.push(g);
-          }
+        // Hydrate cart from Supabase profiles.cart cleanly on login across devices
+        fetchSupabaseCart(currentUser).then((remoteItems) => {
+          const base = remoteItems && remoteItems.length > 0 ? remoteItems : userItems;
+          const merged = [...base];
+          guestItems.forEach((g) => {
+            if (!g?.slug) return;
+            const existing = merged.find((u) => u.slug === g.slug);
+            if (existing) {
+              existing.qty += Number(g.qty || 1);
+            } else {
+              merged.push({ slug: g.slug, qty: Number(g.qty || 1) });
+            }
+          });
+          setItems(merged);
+          localStorage.setItem(userCartKey, JSON.stringify(merged));
+          syncWithSupabase(currentUser, merged);
         });
-
-        // Set store's current active items to merged
-        setItems(merged);
-
-        // Save back to user's persistent cart
-        localStorage.setItem(userCartKey, JSON.stringify(merged));
-
-        // Try to sync with Supabase profiles under "cart" if possible
-        syncWithSupabase(currentUser, merged);
 
         // Clear guest cart state from localStorage so next logout is clean
         localStorage.setItem("root-cart-guest", "[]");
@@ -111,16 +112,40 @@ export function useCartSync() {
   }, [user, items, setItems]);
 }
 
-async function syncWithSupabase(userId: string, items: { slug: string; qty: number }[]) {
+async function fetchSupabaseCart(userId: string): Promise<{ slug: string; qty: number }[] | null> {
+  if (!isConfigured || !cartColumnSupported || !UUID_RE.test(userId)) return null;
   try {
-    // Safe update on profiles table if the profiles table has a cart column.
-    // Wrap in try-catch so it works even if the Supabase column doesn't exist yet.
-    await supabase
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("cart")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error) {
+      if (error.message?.includes("cart")) cartColumnSupported = false;
+      return null;
+    }
+    const raw = (data as Record<string, unknown> | null)?.cart;
+    if (!Array.isArray(raw)) return null;
+    return raw.filter((item): item is { slug: string; qty: number } =>
+      Boolean(item && typeof item === "object" && typeof (item as { slug?: unknown }).slug === "string"),
+    );
+  } catch {
+    return null;
+  }
+}
+
+async function syncWithSupabase(userId: string, items: { slug: string; qty: number }[]) {
+  if (!isConfigured || !cartColumnSupported || !UUID_RE.test(userId)) return;
+  try {
+    const { error } = await supabase
       .from("profiles")
       .update({
         cart: items,
       } as unknown as Record<string, unknown>)
       .eq("id", userId);
+    if (error && error.message?.includes("cart")) {
+      cartColumnSupported = false;
+    }
   } catch (err) {
     console.warn("[Cart Sync] Supabase profiles.cart sync not available:", err);
   }

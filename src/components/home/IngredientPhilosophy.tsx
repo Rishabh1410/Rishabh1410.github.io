@@ -1,28 +1,30 @@
 import { Reveal } from "@/components/site/Reveal";
 import { ingredients } from "@/data/products";
+import { useHomepageCopy } from "@/hooks/useCmsData";
 
 export function IngredientPhilosophy() {
+  const copy = useHomepageCopy();
+
   return (
     <section className="bg-warm text-ink py-28 lg:py-40 overflow-hidden">
       <div className="mx-auto max-w-[1500px] px-6 lg:px-12">
         <div className="grid lg:grid-cols-12 gap-10 mb-16">
           <div className="lg:col-span-5">
             <Reveal>
-              <p className="eyebrow text-ink/55 mb-6">Ingredient Philosophy</p>
+              <p className="eyebrow text-ink/55 mb-6">{copy.ingredientsEyebrow}</p>
             </Reveal>
             <Reveal delay={120}>
               <h2 className="font-display text-5xl md:text-6xl leading-[1.04]">
-                Names you know.
+                {copy.ingredientsTitleLine1}
                 <br />
-                <em className="not-italic text-emerald">Recipes you remember.</em>
+                <em className="not-italic text-emerald">{copy.ingredientsTitleAccent}</em>
               </h2>
             </Reveal>
           </div>
           <div className="lg:col-span-5 lg:col-start-8 self-end">
             <Reveal delay={220}>
               <p className="text-ink/70 leading-[1.8]">
-                Every ingredient earns its place by tradition first, evidence second. We share each
-                one — origin, purpose, the reason it is here.
+                {copy.ingredientsSubtitle}
               </p>
             </Reveal>
           </div>
